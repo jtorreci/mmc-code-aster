@@ -1,0 +1,197 @@
+# -*- coding: utf-8 -*-
+"""Práctica 1 MMC: placa rectangular con agujero circular central.
+
+Ficha de la corrida
+-------------------
+- Práctica: P01, de la tensión plana elástica a la plasticidad de Von Mises.
+- Etapa:    2, elastoplasticidad de Von Mises con endurecimiento isotrópico
+            lineal (VMIS_ISOT_LINE) resuelta con STAT_NON_LINE sobre la malla
+            con agujero.
+- Versión:  Code_Aster 15.x / 16.x (fichero de comandos estándar de lote).
+- Entrada:  UNITE=20, malla MED asociada por el gestor del estudio en
+            AsterStudy: Mesh1_agujero.med. Los grupos de malla son los mismos
+            de la etapa 1B (apoyo, punto_fijo, carga; el grupo agujero existe
+            en la malla pero este fichero no lo usa).
+- Salidas:  UNITE=26 -> resultados_plastico.csv, tabla de máximos por instante
+            y desplazamiento DX del borde carga en formato CSV (asociada en
+            AsterStudy o en el .export); UNITE=27 -> perfil_ligamento_plastico.csv,
+            perfil en el ligamento neto (x = 0.5 m, y en [0.08, 0.20] m, 25
+            puntos) en el instante final INST=1.0 con SIXX, EPXX, VMIS y V1;
+            UNITE=80 -> fichero MED de resultados (.rmed) asociado por el
+            gestor del estudio.
+
+Unidades SI: L = 1.0 m, H = 0.4 m, R = 0.08 m (d/H = 0.40), E = 210.0e9 Pa,
+nu = 0.30, sigma_y = 250.0e6 Pa, E_T = 2.0e9 Pa (H_p = 2.01923e9 Pa),
+q_x = 120.0e6 N/m sobre el borde carga (x = L).
+"""
+
+DEBUT()
+
+# --- Modelo ------------------------------------------------------------------
+# La malla llega por la unidad 20, asociada por el gestor del estudio, con los
+# mismos grupos que la etapa elástica: esto permite comparar línea a línea los
+# ficheros lineal.comm y plastico_vmis.comm.
+mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+# Tensión plana C_PLAN: el espesor es unitario (t = 1 m) y no es configurable
+# en este modelo, de modo que la carga lineica q_x = 120.0e6 N/m equivale a la
+# tensión remota sigma_0 = 120.0 MPa (80.0 % de la carga de colapso neto
+# sigma_col = sigma_y*(H - 2*R)/H = 150.0 MPa), lo que desarrolla una zona
+# plastificada extensa y nítida sin alcanzar el colapso plástico del ligamento.
+modelo = AFFE_MODELE(MAILLAGE=mail,
+                     AFFE=_F(TOUT='OUI', PHENOMENE='MECANIQUE',
+                             MODELISATION='C_PLAN'))
+
+# Acero elastoplástico con endurecimiento isotrópico lineal (R5.03.09): dentro
+# de ECRO_LINE, D_SIGM_EPSI es la pendiente tangente TOTAL de la curva
+# sigma-epsilon tras el umbral, E_T = dsigma/depsilon = 2.0e9 Pa, distinta del
+# módulo plástico H_p = E*E_T/(E - E_T) = 2.01923e9 Pa.
+acero = DEFI_MATERIAU(ELAS=_F(E=210.0e9, NU=0.30),
+                      ECRO_LINE=_F(D_SIGM_EPSI=2.0e9, SY=250.0e6))
+
+mater = AFFE_MATERIAU(MAILLAGE=mail, MODELE=modelo,
+                      AFFE=_F(TOUT='OUI', MATER=acero))
+
+# Mismas condiciones cinemáticas que en la etapa elástica: DX = 0 en apoyo y
+# DY = 0 en punto_fijo. La tracción q_x = 120.0e6 N/m se escala mediante la
+# rampa temporal en STAT_NON_LINE(EXCIT=...).
+bc_fijas = AFFE_CHAR_MECA(MODELE=modelo,
+                          DDL_IMPO=(_F(GROUP_MA='apoyo', DX=0.0),
+                                    _F(GROUP_NO='punto_fijo', DY=0.0)))
+carga_trac = AFFE_CHAR_MECA(MODELE=modelo,
+                            FORCE_CONTOUR=_F(GROUP_MA='carga', FX=120.0e6))
+
+# --- Tiempo: rampa de carga y discretización adaptativa -----------------------
+# Lista base de 21 instantes en [0, 1] con paso nominal 0.05; subdivisión
+# automática en cascada ante fallo de convergencia (0.05/4**5 = 4.88e-5 >
+# PAS_MINI = 4.0e-5).
+rampa = DEFI_FONCTION(NOM_PARA='INST', VALE=(0.0, 0.0, 1.0, 1.0))
+instantes_base = DEFI_LIST_REEL(DEBUT=0.0,
+                                INTERVALLE=_F(JUSQU_A=1.0, NOMBRE=20))
+linst = DEFI_LIST_INST(DEFI_LIST=_F(LIST_INST=instantes_base,
+                                    PAS_MINI=4.0e-5, PAS_MAXI=0.05),
+                       METHODE='AUTO',
+                       ECHEC=_F(EVENEMENT='ERREUR', ACTION='DECOUPE',
+                                SUBD_METHODE='MANUEL', SUBD_PAS=4,
+                                SUBD_NIVEAU=5))
+
+# --- Resolución no lineal ------------------------------------------------------
+# Con Kt = 3.72613 y sigma_0 = 120.0 MPa, el pico elástico vale sigma_pico,el =
+# 447.14 MPa (1.789*sigma_y) y el instante teórico de inicio de plastificación
+# es t_crit = sigma_y / sigma_pico,el = 250.0 / 447.14 = 0.5591. Al progresar
+# la carga hasta t = 1.0 (80.0 % de la carga de colapso neto sigma_col =
+# 150.0 MPa), el pico de sigma_xx en el borde del agujero se recorta hacia
+# ~sigma_y y las tensiones se redistribuyen hacia el ligamento exterior
+# conservando la resultante F_semi = sigma_0*H/2 = 24.00 MN/m.
+resu = STAT_NON_LINE(MODELE=modelo, CHAM_MATER=mater,
+                     EXCIT=(_F(CHARGE=bc_fijas),
+                            _F(CHARGE=carga_trac, FONC_MULT=rampa)),
+                     INCREMENT=_F(LIST_INST=linst),
+                     COMPORTEMENT=_F(RELATION='VMIS_ISOT_LINE',
+                                     DEFORMATION='PETIT'),
+                     NEWTON=_F(MATRICE='TANGENTE', REAC_ITER=1),
+                     CONVERGENCE=_F(RESI_GLOB_RELA=1.0e-6,
+                                    ITER_GLOB_MAXI=20))
+
+# Campos a nodos para el posttratamiento y ParaVis; V1 es la deformación
+# plástica equivalente acumulada p (R5.03.09, §2.3).
+resu = CALC_CHAMP(reuse=resu, RESULTAT=resu,
+                  CONTRAINTE=('SIGM_NOEU', ),
+                  CRITERES=('SIEQ_NOEU', ),
+                  DEFORMATION=('EPSI_NOEU', 'EPSP_NOEU'),
+                  VARI_INTERNE=('VARI_NOEU', ))
+
+# --- Etapa 5: resultados a fichero de texto ----------------------------------
+# Las unidades 26 (extremos) y 27 (perfil del ligamento neto) se asocian en
+# AsterStudy o en el fichero .export (F resu <archivo.csv> R 26 / R 27).
+
+# Máximos por instante de Von Mises y V1 en toda la placa, y extremos del
+# desplazamiento horizontal DX en el borde carga para comparar rigidez global.
+t_vmis_max = POST_RELEVE_T(ACTION=_F(OPERATION='EXTREMA', RESULTAT=resu,
+                                     TOUT='OUI', NOM_CHAM='SIEQ_NOEU',
+                                     NOM_CMP=('VMIS', ), INTITULE='vmis_max'))
+t_v1_max = POST_RELEVE_T(ACTION=_F(OPERATION='EXTREMA', RESULTAT=resu,
+                                   TOUT='OUI', NOM_CHAM='VARI_NOEU',
+                                   NOM_CMP=('V1', ), INTITULE='v1_max'))
+t_dx_carga = POST_RELEVE_T(ACTION=_F(OPERATION='EXTREMA', RESULTAT=resu,
+                                     GROUP_MA='carga', NOM_CHAM='DEPL',
+                                     NOM_CMP=('DX', ), INTITULE='dx_carga'))
+
+IMPR_TABLE(TABLE=t_vmis_max, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_v1_max, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_dx_carga, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+
+# --- Perfil en el ligamento neto al final de la rampa (INST = 1.0) -----------
+# 25 puntos sobre x = 0.5 m, y en [0.08, 0.20] m: permite comprobar que
+# int_R^(H/2) sigma_xx dy = 24.00 MN/m se conserva pese al recorte del pico,
+# medir la fracción de ligamento plastificado (V1 > 1e-6) y cuantificar la
+# amplificación de la deformación longitudinal EPXX en y = R.
+t_lig_sigm = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=1.0,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='ligamento_sigm_pl',
+        TYPE='SEGMENT',
+        NB_POINTS=25,
+        COOR_ORIG=(0.5, 0.08),
+        COOR_EXTR=(0.5, 0.20),
+    ),
+)
+
+t_lig_epsi = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=1.0,
+    NOM_CHAM='EPSI_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='ligamento_epsi_pl',
+        TYPE='SEGMENT',
+        NB_POINTS=25,
+        COOR_ORIG=(0.5, 0.08),
+        COOR_EXTR=(0.5, 0.20),
+    ),
+)
+
+t_lig_sieq = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=1.0,
+    NOM_CHAM='SIEQ_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='ligamento_sieq_pl',
+        TYPE='SEGMENT',
+        NB_POINTS=25,
+        COOR_ORIG=(0.5, 0.08),
+        COOR_EXTR=(0.5, 0.20),
+    ),
+)
+
+t_lig_vari = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=1.0,
+    NOM_CHAM='VARI_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='ligamento_vari_pl',
+        TYPE='SEGMENT',
+        NB_POINTS=25,
+        COOR_ORIG=(0.5, 0.08),
+        COOR_EXTR=(0.5, 0.20),
+    ),
+)
+
+IMPR_TABLE(TABLE=t_lig_sigm, UNITE=27, FORMAT='TABLEAU', SEPARATEUR=',',
+           NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'SIXX'))
+IMPR_TABLE(TABLE=t_lig_epsi, UNITE=27, FORMAT='TABLEAU', SEPARATEUR=',',
+           NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'EPXX'))
+IMPR_TABLE(TABLE=t_lig_sieq, UNITE=27, FORMAT='TABLEAU', SEPARATEUR=',',
+           NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'VMIS'))
+IMPR_TABLE(TABLE=t_lig_vari, UNITE=27, FORMAT='TABLEAU', SEPARATEUR=',',
+           NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'V1'))
+
+# --- Archivo MED para ParaVis -------------------------------------------------
+# Sin MODELE= (U7.05.21). IMPR_NOM_VARI='NON' exporta V1, V2 con nombres
+# literales en ParaVis/ParaView.
+IMPR_RESU(FORMAT='MED', UNITE=80,
+          RESU=_F(RESULTAT=resu, TOUT_CHAM='OUI', TOUT_ORDRE='OUI',
+                  IMPR_NOM_VARI='NON'))
+
+FIN()

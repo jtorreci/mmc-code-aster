@@ -1,0 +1,237 @@
+# -*- coding: utf-8 -*-
+"""Práctica 2 MMC: muro de contención en ménsula en deformación plana.
+
+Ficha de la corrida
+-------------------
+- Práctica: P02, muro en ménsula en deformación plana (D_PLAN): de la
+  elasticidad lineal bimaterial a la plasticidad geotécnica de Mohr-Coulomb.
+- Etapa:    1, elasticidad lineal bimaterial con MECA_STATIQUE. El muro de
+  hormigón (hormigon) y el terreno de cimentación más el relleno (suelo)
+  comparten una única malla conforme y se someten a peso propio y sobrecarga
+  sobre la coronación del relleno. Esta etapa permite estimar empujes y
+  deformada y, sobre todo, detectar las tracciones irreales que la ley
+  elástica produce en el terreno: son las que justifican la etapa 2
+  (muro_mohr_coulomb.comm).
+- Versión:  Code_Aster 15.x / 16.x (fichero de comandos estándar de lote;
+  DEBUT() sin palabra clave adicional y FIN() al final).
+- Entrada:  UNITE=20, malla MED Mesh1_muro.med generada por muro_geom_smesh.py
+  (malla conforme por partición) y asociada por el gestor del estudio. Grupos
+  de malla empleados: caras hormigon y suelo; aristas base (y = -6.0 m),
+  laterales (x = -8.0 m y x = 16.0 m) y sobrecarga (y = 6.0 m, x >= 1.8 m);
+  nodo coronacion en (1.2, 6.0, 0.0).
+- Salidas:  UNITE=26 -> resultados_muro_lineal.csv, tablas de POST_RELEVE_T
+  (asociadas en AsterStudy o en el .export); UNITE=27 -> perfil_trasdos_lineal.csv
+  (corte vertical en x = 1.85 m, y en [0.0, 6.0] m, 31 puntos); UNITE=28 ->
+  perfil_base_lineal.csv (corte horizontal bajo la zapata en y = -0.85 m,
+  x en [0.0, 4.2] m, 25 puntos); UNITE=80 -> fichero MED de campos (.rmed)
+  asociado por el gestor del estudio.
+
+Unidades SI: dominio x en [-8.0, 16.0] m y y en [-6.0, 6.0] m; zapata de
+B = 4.2 m con canto 0.8 m, fuste de 0.6 m de espesor hasta la coronación en
+y = 6.0 m; hormigón E = 30.0e9 Pa, nu = 0.20, rho = 2500 kg/m3; suelo
+E = 50.0e6 Pa, nu = 0.30, rho = 1900 kg/m3; g = 9.81 m/s2; sobrecarga
+q = -20.0e3 N/m sobre la arista sobrecarga.
+"""
+
+DEBUT()
+
+# --- Modelo ------------------------------------------------------------------
+# La malla llega por la unidad 20, asociada por el gestor del estudio, con los
+# mismos grupos que usará la etapa 2: esto permite comparar línea a línea este
+# fichero con muro_mohr_coulomb.comm.
+mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+# Deformación plana D_PLAN: el muro y el relleno se extienden muchas decenas
+# de metros en la dirección perpendicular al plano XY, de modo que la
+# deformación fuera del plano es despreciable (epsilon_zz = 0) y el problema
+# se resuelve sobre una franja unitaria de 1 m de espesor. Con esa franja,
+# todas las cargas son cargas lineicas (N por metro de borde), que con
+# espesor unitario equivalen a intensidades por metro de muro.
+modelo = AFFE_MODELE(MAILLAGE=mail,
+                     AFFE=_F(TOUT='OUI', PHENOMENE='MECANIQUE',
+                             MODELISATION='D_PLAN'))
+
+# --- Materiales --------------------------------------------------------------
+# Hormigón armado del muro (S4): elástico lineal isótropo. La densidad se
+# declara dentro de ELAS con RHO= (catálogo de DEFI_MATERIAU en v15/v16): no
+# existe una palabra clave de densidad suelta, y es ese RHO el que produce
+# fuerza volumétrica cuando PESANTEUR aplica GRAVITE.
+horm = DEFI_MATERIAU(ELAS=_F(E=30.0e9, NU=0.2, RHO=2500.0))
+
+# Suelo de cimentación más relleno (S4), también elástico en esta etapa. Este
+# es el límite físico del modelo: la ley elástica admite tracción ilimitada y
+# no conoce el vértice de tracción del cono de Mohr-Coulomb, que para
+# c = 15.0 kPa y phi = 30° vale c/tan(phi) = 15000/tan(30°) = 25980.8 Pa
+# (aprox. 25.98 kPa). Donde el terreno quede a tracción, el resultado
+# elástico es físicamente irreal: el suelo no aguanta tracción. La ley
+# elástica no lo sabe; detectar esos puntos es justamente el objetivo de esta
+# etapa y lo que motiva pasar a Mohr-Coulomb en la etapa 2.
+suel = DEFI_MATERIAU(ELAS=_F(E=50.0e6, NU=0.3, RHO=1900.0))
+
+# Asignación bimaterial sobre la malla conforme: cada zona (muro; cimentación
+# más relleno) es un grupo de caras de la partición, de modo que la malla es
+# conforme en toda la interfaz muro-suelo y los campos son continuos a través
+# de ella sin elementos de contacto.
+mater = AFFE_MATERIAU(MAILLAGE=mail, MODELE=modelo,
+                      AFFE=(_F(GROUP_MA='hormigon', MATER=horm),
+                            _F(GROUP_MA='suelo', MATER=suel)))
+
+# --- Cargas ------------------------------------------------------------------
+# Condiciones cinemáticas (S7.5): base empotrada (DX = DY = 0) y laterales con
+# DX = 0 y DY libre. La base y los laterales fijan el dominio (eliminan los
+# movimientos de sólido rígido del conjunto terreno-muro), no constriñen el
+# muro, que queda libre para volcar. DY libre en los laterales reproduce la
+# hipótesis de lejanía: los bordes verticales están a 8.0 m de la puntera y a
+# 12.0 m del talón, donde el asentamiento en superficie ya es despreciable;
+# imponer DY = 0 en ellos crearía tracciones espurias de confinamiento. Es la
+# hipótesis habitual de semiespacio suficiente para un estudio de empujes.
+bc = AFFE_CHAR_MECA(MODELE=modelo,
+                    DDL_IMPO=(_F(GROUP_MA='base', DX=0.0, DY=0.0),
+                              _F(GROUP_MA='laterales', DX=0.0)))
+
+# Peso propio de todo el conjunto: una sola ocurrencia de PESANTEUR para los
+# dos materiales (U4.44.01, sección 6.9); en v15/v16 DIRECTION exige siempre
+# tres componentes y (0.0, -1.0, 0.0) apunta la gravedad hacia abajo, coherente
+# con el eje Y vertical hacia arriba. La intensidad es GRAVITE y la densidad la
+# aporta el RHO de cada ELAS.
+peso = AFFE_CHAR_MECA(MODELE=modelo,
+                      PESANTEUR=_F(GROUP_MA=('hormigon', 'suelo'),
+                                   GRAVITE=9.81, DIRECTION=(0.0, -1.0, 0.0)))
+
+# Sobrecarga vertical uniforme q = -20.0 kN/m sobre la coronación del relleno
+# (S5): FY porque es la componente vertical de una carga lineica en 2D (N por
+# metro de borde) y el signo negativo viene de la orientación del eje Y
+# vertical hacia arriba, de modo que la sobrecarga apunta hacia abajo. El
+# empuje activo que esta sobrecarga añade al trasdós es Ka*q por unidad de
+# altura, con Ka el coeficiente de Rankine que comenta la etapa 2.
+sobrecarga = AFFE_CHAR_MECA(MODELE=modelo,
+                            FORCE_CONTOUR=_F(GROUP_MA='sobrecarga',
+                                             FY=-20.0e3))
+
+# Resolución elástica lineal con las tres cargas simultáneas.
+resu = MECA_STATIQUE(MODELE=modelo, CHAM_MATER=mater,
+                     EXCIT=(_F(CHARGE=bc), _F(CHARGE=peso),
+                            _F(CHARGE=sobrecarga)))
+
+# Campos a nodos para el posttratamiento y ParaVis (U4.81.04): SIGM_NOEU
+# interpola el tensor de tensiones a nodos, SIEQ_NOEU aporta el criterio de
+# Von Mises (VMIS) y va en CRITERES, nunca dentro de la lista de CONTRAINTE,
+# y EPSI_NOEU las deformaciones. reuse devuelve el mismo concepto resultado
+# enriquecido con los campos calculados.
+resu = CALC_CHAMP(reuse=resu, RESULTAT=resu,
+                  CONTRAINTE=('SIGM_NOEU', ),
+                  CRITERES=('SIEQ_NOEU', ),
+                  DEFORMATION=('EPSI_NOEU', ))
+
+# --- Resultados a fichero de texto -------------------------------------------
+# Unidad 26 (resultados_muro_lineal.csv) asociada desde AsterStudy o .export.
+
+# Desplazamiento de coronación (nodo coronacion, vértice superior del trasdós
+# en (1.2, 6.0)): EXTRACTION de DX y DY en todos los órdenes. La tabla
+# resultante es ancha (columnas INTITULE, NOEUD, RESU, NOM_CHAM, NUME_ORDRE,
+# INST, ABSC_CURV, COOR_X, COOR_Y, COOR_Z, DX, DY; U4.81.21), con columnas
+# extra que el postproceso tolera.
+tab_cor = POST_RELEVE_T(ACTION=_F(OPERATION='EXTRACTION',
+                                  INTITULE='coronacion', RESULTAT=resu,
+                                  NOM_CHAM='DEPL', NOM_CMP=('DX', 'DY'),
+                                  GROUP_NO=('coronacion', ),
+                                  TOUT_ORDRE='OUI'))
+
+# Extremos SOLO en el terreno (GROUP_MA='suelo'): la detección de tracciones
+# irreales (S9) es un diagnóstico del terreno, no del muro. Convención de
+# signos (A2): con y hacia arriba, compresión negativa, de modo que un SIYY
+# o un SIXX positivos en el suelo son tracción no física. La operación
+# EXTREMA emite por ACTION el par MAX/MIN con el nodo donde se alcanza cada
+# extremo; cada ACTION lleva su propio INTITULE del contrato A1 (sixx_max,
+# sixx_min, siyy_max, siyy_min, vmis_max) y el postproceso re-verifica los
+# extremos con max/min sobre cada magnitud, de modo que el par completo
+# queda íntegro en el CSV. Para el contraste con el vértice del cono,
+# tracciones por encima de c/tan(phi) aprox. 25.98 kPa son incompatibles con
+# cualquier ley de Mohr-Coulomb en el terreno.
+tab_ext = POST_RELEVE_T(ACTION=(
+    _F(OPERATION='EXTREMA', INTITULE='sixx_max', RESULTAT=resu,
+       NOM_CHAM='SIGM_NOEU', NOM_CMP=('SIXX', ),
+       GROUP_MA=('suelo', ), TOUT_ORDRE='OUI'),
+    _F(OPERATION='EXTREMA', INTITULE='sixx_min', RESULTAT=resu,
+       NOM_CHAM='SIGM_NOEU', NOM_CMP=('SIXX', ),
+       GROUP_MA=('suelo', ), TOUT_ORDRE='OUI'),
+    _F(OPERATION='EXTREMA', INTITULE='siyy_max', RESULTAT=resu,
+       NOM_CHAM='SIGM_NOEU', NOM_CMP=('SIYY', ),
+       GROUP_MA=('suelo', ), TOUT_ORDRE='OUI'),
+    _F(OPERATION='EXTREMA', INTITULE='siyy_min', RESULTAT=resu,
+       NOM_CHAM='SIGM_NOEU', NOM_CMP=('SIYY', ),
+       GROUP_MA=('suelo', ), TOUT_ORDRE='OUI'),
+    _F(OPERATION='EXTREMA', INTITULE='vmis_max', RESULTAT=resu,
+       NOM_CHAM='SIEQ_NOEU', NOM_CMP=('VMIS', ),
+       GROUP_MA=('suelo', ), TOUT_ORDRE='OUI'),
+))
+
+# Volcado CSV (U4.91.03): no existe un formato CSV propio de IMPR_TABLE; el
+# CSV real se obtiene con FORMAT='TABLEAU' y SEPARATEUR=','. El orden de
+# volcado es deliberado y difiere del de cálculo: los IMPR_TABLE se añaden
+# secuencialmente al fichero de la unidad 26 y se escribe primero la tabla
+# de extremos (formato tidy, cabecera INTITULE/VALE) y al final la de
+# coronación (formato ancho), para que un lector que admita un único formato
+# por fichero con prioridad tidy (contrato A1) encuentre primero los
+# extremos.
+IMPR_TABLE(TABLE=tab_ext, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_cor, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+
+# --- Perfiles MACR_LIGN_COUPE para contraste de empujes clásicos -------------
+# 1) Perfil vertical en el trasdós (dentro del relleno, x = 1.85 m, y en
+#    [0.0, 6.0] m, 31 puntos): permite integrar el empuje horizontal E_h =
+#    int (-SIXX) dy, su centro de empujes y_E y el perfil K(y) = SIXX/SIYY
+#    para contrastar la solución elástica frente a Rankine (Ka), K_el y K0.
+# Unidad 27 (perfil_trasdos_lineal.csv) asociada desde AsterStudy o .export.
+
+tab_trasdos = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    NUME_ORDRE=1,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='perfil_trasdos_el',
+        TYPE='SEGMENT',
+        NB_POINTS=31,
+        COOR_ORIG=(1.85, 0.0),
+        COOR_EXTR=(1.85, 6.0),
+    ),
+)
+
+IMPR_TABLE(TABLE=tab_trasdos, UNITE=27, FORMAT='TABLEAU', SEPARATEUR=',',
+           NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y',
+                     'SIXX', 'SIYY', 'SIXY'))
+
+# 2) Perfil horizontal bajo la zapata (dentro del terreno de cimentación,
+#    y = -0.85 m, x en [0.0, 4.2] m, 25 puntos): distribución de tensiones
+#    verticales SIYY y rasantes SIXY bajo la solera (concentración bajo la
+#    puntera y excentricidad de la reacción).
+# Unidad 28 (perfil_base_lineal.csv) asociada desde AsterStudy o .export.
+
+tab_base = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    NUME_ORDRE=1,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='perfil_base_el',
+        TYPE='SEGMENT',
+        NB_POINTS=25,
+        COOR_ORIG=(0.0, -0.85),
+        COOR_EXTR=(4.2, -0.85),
+    ),
+)
+
+IMPR_TABLE(TABLE=tab_base, UNITE=28, FORMAT='TABLEAU', SEPARATEUR=',',
+           NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y',
+                     'SIYY', 'SIXY'))
+
+# --- Archivo MED para ParaVis -------------------------------------------------
+# Sin MODELE=: para FORMAT='MED', IMPR_RESU toma del propio resultado la
+# información de modelo que necesita (U7.05.21). TOUT_CHAM='OUI' con
+# TOUT_ORDRE='OUI' archiva los campos presentes en el resultado: DEPL,
+# SIGM_NOEU, SIEQ_NOEU y EPSI_NOEU. IMPR_NOM_VARI='NON' uniformiza el fichero
+# con la etapa 2 y evita cabeceras de variables internas en ParaView.
+IMPR_RESU(FORMAT='MED', UNITE=80,
+          RESU=_F(RESULTAT=resu, TOUT_CHAM='OUI', TOUT_ORDRE='OUI',
+                  IMPR_NOM_VARI='NON'))
+
+FIN()

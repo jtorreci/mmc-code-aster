@@ -1,0 +1,185 @@
+# -*- coding: utf-8 -*-
+"""Práctica 3 MMC: muro en ménsula 3D con relleno de altura parabólica.
+
+Ficha de la corrida
+-------------------
+- Práctica: P03, evolución a 3D de la Práctica 2 (semimodelo simétrico en
+  z = 0, longitud total L_z = 24.0 m -> z en [0.0, 12.0] m).
+- Etapa:    1, elasticidad lineal 3D bimaterial con MECA_STATIQUE. Permite
+  cuantificar el efecto arco tridimensional en el reparto de empujes a lo
+  largo de z, contrastar los desplazamientos de coronación en el centro
+  (z = 0) y en el extremo (z = 12 m), y detectar las tracciones irreales
+  en el terreno antes de pasar a Mohr-Coulomb (muro_3d_mohr_coulomb.comm).
+- Versión:  Code_Aster 15.x / 16.x.
+- Entrada:  UNITE=20, malla MED 3D conforme Mesh1_muro_3d.med generada por
+  muro_3d_geom_smesh.py. Grupos: volúmenes hormigon y suelo; caras base
+  (y = -6), laterales_x (x = -8 y x = 16), simetria_z (z = 0), extremo_z
+  (z = 12) y sobrecarga_3d (superficie parabólica del relleno); nodos
+  coronacion_centro (1.2, 6.0, 0.0) y coronacion_extremo (1.2, 6.0, 12.0).
+- Salidas:  UNITE=26 -> resultados_muro_3d_lineal.csv (extremos en suelo y
+  desplazamientos de coronación centro/extremo); UNITE=27, 28, 29 -> perfiles
+  verticales en el trasdós (x = 1.85 m) en z = 0.0, z = 6.0 y z = 11.5 m;
+  UNITE=80 -> muro_3d_lineal.rmed.
+
+Unidades SI: muro de altura constante H_muro = 6.0 m; relleno parabólico
+h(z) = 6.0 - 3.5*(z/12)^2 (h(0) = 6.000 m, h(6) = 5.125 m, h(11.5) = 2.786 m,
+h(12) = 2.500 m); hormigón E = 30.0e9 Pa, nu = 0.20, rho = 2500 kg/m3;
+suelo E = 50.0e6 Pa, nu = 0.30, rho = 1900 kg/m3; g = 9.81 m/s2; sobrecarga
+superficial q = -20.0e3 N/m2 sobre sobrecarga_3d.
+"""
+
+DEBUT()
+
+# --- Modelo 3D ---------------------------------------------------------------
+mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+modelo = AFFE_MODELE(MAILLAGE=mail,
+                     AFFE=_F(TOUT='OUI', PHENOMENE='MECANIQUE',
+                             MODELISATION='3D'))
+
+# --- Materiales (idénticos a la Práctica 2) ----------------------------------
+horm = DEFI_MATERIAU(ELAS=_F(E=30.0e9, NU=0.20, RHO=2500.0))
+suel = DEFI_MATERIAU(ELAS=_F(E=50.0e6, NU=0.30, RHO=1900.0))
+
+mater = AFFE_MATERIAU(MAILLAGE=mail, MODELE=modelo,
+                      AFFE=(_F(GROUP_MA='hormigon', MATER=horm),
+                            _F(GROUP_MA='suelo', MATER=suel)))
+
+# --- Condiciones de contorno y cargas 3D -------------------------------------
+# base: apoyo rígido inferior (DX = DY = DZ = 0).
+# laterales_x: contornos lejanos en x = -8 m y x = 16 m (DX = 0).
+# simetria_z: plano de simetría z = 0 (DZ = 0).
+# extremo_z: plano extremo z = 12 m con contención longitudinal (DZ = 0).
+bc = AFFE_CHAR_MECA(MODELE=modelo,
+                    DDL_IMPO=(_F(GROUP_MA='base', DX=0.0, DY=0.0, DZ=0.0),
+                              _F(GROUP_MA='laterales_x', DX=0.0),
+                              _F(GROUP_MA='simetria_z', DZ=0.0),
+                              _F(GROUP_MA='extremo_z', DZ=0.0)))
+
+peso = AFFE_CHAR_MECA(MODELE=modelo,
+                      PESANTEUR=_F(GROUP_MA=('hormigon', 'suelo'),
+                                   GRAVITE=9.81,
+                                   DIRECTION=(0.0, -1.0, 0.0)))
+
+# Sobrecarga vertical uniforme de 20 kPa sobre la cara superior del relleno.
+sobrecarga = AFFE_CHAR_MECA(MODELE=modelo,
+                            FORCE_FACE=_F(GROUP_MA='sobrecarga_3d',
+                                          FY=-20.0e3))
+
+# --- Resolución elástica lineal 3D -------------------------------------------
+resu = MECA_STATIQUE(MODELE=modelo, CHAM_MATER=mater,
+                     EXCIT=(_F(CHARGE=bc),
+                            _F(CHARGE=peso),
+                            _F(CHARGE=sobrecarga)))
+
+resu = CALC_CHAMP(reuse=resu, RESULTAT=resu,
+                  CONTRAINTE=('SIGM_NOEU', ),
+                  CRITERES=('SIEQ_NOEU', ),
+                  DEFORMATION=('EPSI_NOEU', ))
+
+# --- Tablas globales: extremos en suelo y desplazamientos de coronación ------
+# Unidad 26 (resultados_muro_3d_lineal.csv) asociada desde AsterStudy o .export.
+
+tab_ext = POST_RELEVE_T(ACTION=(
+    _F(OPERATION='EXTREMA', INTITULE='sixx_max', RESULTAT=resu,
+       NOM_CHAM='SIGM_NOEU', NOM_CMP=('SIXX', ),
+       GROUP_MA=('suelo', ), TOUT_ORDRE='OUI'),
+    _F(OPERATION='EXTREMA', INTITULE='siyy_max', RESULTAT=resu,
+       NOM_CHAM='SIGM_NOEU', NOM_CMP=('SIYY', ),
+       GROUP_MA=('suelo', ), TOUT_ORDRE='OUI'),
+    _F(OPERATION='EXTREMA', INTITULE='sizz_max', RESULTAT=resu,
+       NOM_CHAM='SIGM_NOEU', NOM_CMP=('SIZZ', ),
+       GROUP_MA=('suelo', ), TOUT_ORDRE='OUI'),
+    _F(OPERATION='EXTREMA', INTITULE='vmis_max', RESULTAT=resu,
+       NOM_CHAM='SIEQ_NOEU', NOM_CMP=('VMIS', ),
+       GROUP_MA=('suelo', ), TOUT_ORDRE='OUI'),
+))
+
+tab_cor_centro = POST_RELEVE_T(ACTION=_F(
+    OPERATION='EXTRACTION',
+    INTITULE='coronacion_centro',
+    RESULTAT=resu,
+    NOM_CHAM='DEPL',
+    NOM_CMP=('DX', 'DY', 'DZ'),
+    GROUP_NO=('coronacion_centro', ),
+    TOUT_ORDRE='OUI',
+))
+
+tab_cor_extremo = POST_RELEVE_T(ACTION=_F(
+    OPERATION='EXTRACTION',
+    INTITULE='coronacion_extremo',
+    RESULTAT=resu,
+    NOM_CHAM='DEPL',
+    NOM_CMP=('DX', 'DY', 'DZ'),
+    GROUP_NO=('coronacion_extremo', ),
+    TOUT_ORDRE='OUI',
+))
+
+IMPR_TABLE(TABLE=tab_ext, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_cor_centro, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_cor_extremo, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+
+# --- Tres cortes verticales en el trasdós (x = 1.85 m) -----------------------
+# z = 0.0 m: h(0) = 6.000 m (sección central, máxima altura de relleno)
+# Unidad 27 (perfil_trasdos_3d_lineal_z0.csv) asociada desde AsterStudy o .export.
+
+tab_z0 = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    NUME_ORDRE=1,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='trasdos_el_z0',
+        TYPE='SEGMENT',
+        NB_POINTS=31,
+        COOR_ORIG=(1.85, 0.0, 0.0),
+        COOR_EXTR=(1.85, 6.0, 0.0),
+    ),
+)
+IMPR_TABLE(TABLE=tab_z0, UNITE=27, FORMAT='TABLEAU', SEPARATEUR=',',
+           NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'COOR_Z',
+                     'SIXX', 'SIYY', 'SIZZ', 'SIXY', 'SIXZ'))
+
+# z = 6.0 m: h(6) = 5.125 m (sección intermedia)
+# Unidad 28 (perfil_trasdos_3d_lineal_z6.csv) asociada desde AsterStudy o .export.
+
+tab_z6 = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    NUME_ORDRE=1,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='trasdos_el_z6',
+        TYPE='SEGMENT',
+        NB_POINTS=26,
+        COOR_ORIG=(1.85, 0.0, 6.0),
+        COOR_EXTR=(1.85, 5.125, 6.0),
+    ),
+)
+IMPR_TABLE(TABLE=tab_z6, UNITE=28, FORMAT='TABLEAU', SEPARATEUR=',',
+           NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'COOR_Z',
+                     'SIXX', 'SIYY', 'SIZZ', 'SIXY', 'SIXZ'))
+
+# z = 11.5 m: h(11.5) = 2.7856 m -> cota superior 2.785 m dentro del sólido
+# Unidad 29 (perfil_trasdos_3d_lineal_z115.csv) asociada desde AsterStudy o .export.
+
+tab_z115 = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    NUME_ORDRE=1,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='trasdos_el_z115',
+        TYPE='SEGMENT',
+        NB_POINTS=16,
+        COOR_ORIG=(1.85, 0.0, 11.5),
+        COOR_EXTR=(1.85, 2.785, 11.5),
+    ),
+)
+IMPR_TABLE(TABLE=tab_z115, UNITE=29, FORMAT='TABLEAU', SEPARATEUR=',',
+           NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'COOR_Z',
+                     'SIXX', 'SIYY', 'SIZZ', 'SIXY', 'SIXZ'))
+
+# --- Archivo MED 3D para ParaVis ---------------------------------------------
+IMPR_RESU(FORMAT='MED', UNITE=80,
+          RESU=_F(RESULTAT=resu, TOUT_CHAM='OUI', TOUT_ORDRE='OUI',
+                  IMPR_NOM_VARI='NON'))
+
+FIN()

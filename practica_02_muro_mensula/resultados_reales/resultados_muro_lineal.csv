@@ -1,0 +1,33 @@
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000035 CALCULE LE 06/12/2026 A 09:58:24 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,RESU,NOM_CHAM,NUME_ORDRE,INST,EXTREMA,NOEUD,CMP,VALE
+sixx_max        ,00000009,SIGM_NOEU       ,           1, 0.00000E+00,MAX     ,N148    ,SIXX    , 2.39010E+05
+sixx_max        ,00000009,SIGM_NOEU       ,           1, 0.00000E+00,MIN     ,N340    ,SIXX    ,-4.25359E+05
+sixx_max        ,00000009,SIGM_NOEU       ,           1, 0.00000E+00,MAXI_ABS,N340    ,SIXX    , 4.25359E+05
+sixx_max        ,00000009,SIGM_NOEU       ,           1, 0.00000E+00,MINI_ABS,N475    ,SIXX    , 1.60593E+01
+sixx_min        ,00000009,SIGM_NOEU       ,           1, 0.00000E+00,MAX     ,N148    ,SIXX    , 2.39010E+05
+sixx_min        ,00000009,SIGM_NOEU       ,           1, 0.00000E+00,MIN     ,N340    ,SIXX    ,-4.25359E+05
+sixx_min        ,00000009,SIGM_NOEU       ,           1, 0.00000E+00,MAXI_ABS,N340    ,SIXX    , 4.25359E+05
+sixx_min        ,00000009,SIGM_NOEU       ,           1, 0.00000E+00,MINI_ABS,N475    ,SIXX    , 1.60593E+01
+siyy_max        ,00000009,SIGM_NOEU       ,           1, 0.00000E+00,MAX     ,N723    ,SIYY    , 2.40242E+04
+siyy_max        ,00000009,SIGM_NOEU       ,           1, 0.00000E+00,MIN     ,N24     ,SIYY    ,-6.07512E+05
+siyy_max        ,00000009,SIGM_NOEU       ,           1, 0.00000E+00,MAXI_ABS,N24     ,SIYY    , 6.07512E+05
+siyy_max        ,00000009,SIGM_NOEU       ,           1, 0.00000E+00,MINI_ABS,N474    ,SIYY    , 1.03566E+03
+siyy_min        ,00000009,SIGM_NOEU       ,           1, 0.00000E+00,MAX     ,N723    ,SIYY    , 2.40242E+04
+siyy_min        ,00000009,SIGM_NOEU       ,           1, 0.00000E+00,MIN     ,N24     ,SIYY    ,-6.07512E+05
+siyy_min        ,00000009,SIGM_NOEU       ,           1, 0.00000E+00,MAXI_ABS,N24     ,SIYY    , 6.07512E+05
+siyy_min        ,00000009,SIGM_NOEU       ,           1, 0.00000E+00,MINI_ABS,N474    ,SIYY    , 1.03566E+03
+vmis_max        ,00000009,SIEQ_NOEU       ,           1, 0.00000E+00,MAX     ,N24     ,VMIS    , 5.68354E+05
+vmis_max        ,00000009,SIEQ_NOEU       ,           1, 0.00000E+00,MIN     ,N759    ,VMIS    , 1.04441E+04
+vmis_max        ,00000009,SIEQ_NOEU       ,           1, 0.00000E+00,MAXI_ABS,N24     ,VMIS    , 5.68354E+05
+vmis_max        ,00000009,SIEQ_NOEU       ,           1, 0.00000E+00,MINI_ABS,N759    ,VMIS    , 1.04441E+04
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000034 CALCULE LE 06/12/2026 A 09:58:24 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,NOEUD,RESU,NOM_CHAM,NUME_ORDRE,INST,ABSC_CURV,COOR_X,COOR_Y,COOR_Z,DX,DY
+coronacion      ,N162    ,00000009,DEPL            ,           1, 0.00000E+00, 0.00000E+00, 1.20000E+00, 6.00000E+00, 0.00000E+00, 1.82271E-03,-1.29438E-02
+

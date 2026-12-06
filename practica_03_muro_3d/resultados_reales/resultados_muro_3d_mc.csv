@@ -1,0 +1,312 @@
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 0000000e CALCULE LE 06/12/2026 A 10:05:32 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,RESU,NOM_CHAM,NUME_ORDRE,INST,EXTREMA,NOEUD,CMP,VALE
+vmis_max        ,0000000d,SIEQ_NOEU       ,           0, 0.00000E+00,MAX     ,N1      ,VMIS    , 0.00000E+00
+vmis_max        ,0000000d,SIEQ_NOEU       ,           0, 0.00000E+00,MIN     ,N1      ,VMIS    , 0.00000E+00
+vmis_max        ,0000000d,SIEQ_NOEU       ,           0, 0.00000E+00,MAXI_ABS,N1      ,VMIS    , 0.00000E+00
+vmis_max        ,0000000d,SIEQ_NOEU       ,           0, 0.00000E+00,MINI_ABS,N1      ,VMIS    , 0.00000E+00
+vmis_max        ,0000000d,SIEQ_NOEU       ,           1, 5.00000E-02,MAX     ,N1046   ,VMIS    , 4.22416E+04
+vmis_max        ,0000000d,SIEQ_NOEU       ,           1, 5.00000E-02,MIN     ,N3193   ,VMIS    , 5.12096E+02
+vmis_max        ,0000000d,SIEQ_NOEU       ,           1, 5.00000E-02,MAXI_ABS,N1046   ,VMIS    , 4.22416E+04
+vmis_max        ,0000000d,SIEQ_NOEU       ,           1, 5.00000E-02,MINI_ABS,N3193   ,VMIS    , 5.12096E+02
+vmis_max        ,0000000d,SIEQ_NOEU       ,           2, 1.00000E-01,MAX     ,N1046   ,VMIS    , 8.44831E+04
+vmis_max        ,0000000d,SIEQ_NOEU       ,           2, 1.00000E-01,MIN     ,N3193   ,VMIS    , 1.02419E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,           2, 1.00000E-01,MAXI_ABS,N1046   ,VMIS    , 8.44831E+04
+vmis_max        ,0000000d,SIEQ_NOEU       ,           2, 1.00000E-01,MINI_ABS,N3193   ,VMIS    , 1.02419E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,           3, 1.50000E-01,MAX     ,N1046   ,VMIS    , 1.25941E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,           3, 1.50000E-01,MIN     ,N3193   ,VMIS    , 1.53627E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,           3, 1.50000E-01,MAXI_ABS,N1046   ,VMIS    , 1.25941E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,           3, 1.50000E-01,MINI_ABS,N3193   ,VMIS    , 1.53627E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,           4, 2.00000E-01,MAX     ,N1046   ,VMIS    , 1.65592E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,           4, 2.00000E-01,MIN     ,N3193   ,VMIS    , 2.04828E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,           4, 2.00000E-01,MAXI_ABS,N1046   ,VMIS    , 1.65592E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,           4, 2.00000E-01,MINI_ABS,N3193   ,VMIS    , 2.04828E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,           5, 2.50000E-01,MAX     ,N1046   ,VMIS    , 1.99252E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,           5, 2.50000E-01,MIN     ,N3193   ,VMIS    , 2.56052E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,           5, 2.50000E-01,MAXI_ABS,N1046   ,VMIS    , 1.99252E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,           5, 2.50000E-01,MINI_ABS,N3193   ,VMIS    , 2.56052E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,           6, 3.00000E-01,MAX     ,N116    ,VMIS    , 2.28417E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,           6, 3.00000E-01,MIN     ,N3193   ,VMIS    , 3.07491E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,           6, 3.00000E-01,MAXI_ABS,N116    ,VMIS    , 2.28417E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,           6, 3.00000E-01,MINI_ABS,N3193   ,VMIS    , 3.07491E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,           7, 3.50000E-01,MAX     ,N116    ,VMIS    , 2.62149E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,           7, 3.50000E-01,MIN     ,N3193   ,VMIS    , 3.59264E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,           7, 3.50000E-01,MAXI_ABS,N116    ,VMIS    , 2.62149E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,           7, 3.50000E-01,MINI_ABS,N3193   ,VMIS    , 3.59264E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,           8, 4.00000E-01,MAX     ,N116    ,VMIS    , 2.94271E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,           8, 4.00000E-01,MIN     ,N3193   ,VMIS    , 4.11340E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,           8, 4.00000E-01,MAXI_ABS,N116    ,VMIS    , 2.94271E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,           8, 4.00000E-01,MINI_ABS,N3193   ,VMIS    , 4.11340E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,           9, 4.50000E-01,MAX     ,N115    ,VMIS    , 3.26158E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,           9, 4.50000E-01,MIN     ,N3193   ,VMIS    , 4.63703E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,           9, 4.50000E-01,MAXI_ABS,N115    ,VMIS    , 3.26158E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,           9, 4.50000E-01,MINI_ABS,N3193   ,VMIS    , 4.63703E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,          10, 5.00000E-01,MAX     ,N115    ,VMIS    , 3.58245E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,          10, 5.00000E-01,MIN     ,N3193   ,VMIS    , 5.16406E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,          10, 5.00000E-01,MAXI_ABS,N115    ,VMIS    , 3.58245E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,          10, 5.00000E-01,MINI_ABS,N3193   ,VMIS    , 5.16406E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,          11, 5.50000E-01,MAX     ,N115    ,VMIS    , 3.56970E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,          11, 5.50000E-01,MIN     ,N3193   ,VMIS    , 4.93588E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,          11, 5.50000E-01,MAXI_ABS,N115    ,VMIS    , 3.56970E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,          11, 5.50000E-01,MINI_ABS,N3193   ,VMIS    , 4.93588E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,          12, 6.00000E-01,MAX     ,N115    ,VMIS    , 3.55617E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,          12, 6.00000E-01,MIN     ,N3072   ,VMIS    , 3.77295E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,          12, 6.00000E-01,MAXI_ABS,N115    ,VMIS    , 3.55617E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,          12, 6.00000E-01,MINI_ABS,N3072   ,VMIS    , 3.77295E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,          13, 6.50000E-01,MAX     ,N115    ,VMIS    , 3.54173E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,          13, 6.50000E-01,MIN     ,N3072   ,VMIS    , 2.77726E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,          13, 6.50000E-01,MAXI_ABS,N115    ,VMIS    , 3.54173E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,          13, 6.50000E-01,MINI_ABS,N3072   ,VMIS    , 2.77726E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,          14, 7.00000E-01,MAX     ,N115    ,VMIS    , 3.52675E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,          14, 7.00000E-01,MIN     ,N3072   ,VMIS    , 2.40250E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,          14, 7.00000E-01,MAXI_ABS,N115    ,VMIS    , 3.52675E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,          14, 7.00000E-01,MINI_ABS,N3072   ,VMIS    , 2.40250E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,          15, 7.50000E-01,MAX     ,N115    ,VMIS    , 3.51143E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,          15, 7.50000E-01,MIN     ,N3072   ,VMIS    , 2.82231E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,          15, 7.50000E-01,MAXI_ABS,N115    ,VMIS    , 3.51143E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,          15, 7.50000E-01,MINI_ABS,N3072   ,VMIS    , 2.82231E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,          16, 8.00000E-01,MAX     ,N322    ,VMIS    , 3.50290E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,          16, 8.00000E-01,MIN     ,N3072   ,VMIS    , 3.85903E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,          16, 8.00000E-01,MAXI_ABS,N322    ,VMIS    , 3.50290E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,          16, 8.00000E-01,MINI_ABS,N3072   ,VMIS    , 3.85903E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,          17, 8.50000E-01,MAX     ,N322    ,VMIS    , 3.51310E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,          17, 8.50000E-01,MIN     ,N3071   ,VMIS    , 5.11058E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,          17, 8.50000E-01,MAXI_ABS,N322    ,VMIS    , 3.51310E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,          17, 8.50000E-01,MINI_ABS,N3071   ,VMIS    , 5.11058E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,          18, 9.00000E-01,MAX     ,N322    ,VMIS    , 3.52361E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,          18, 9.00000E-01,MIN     ,N3071   ,VMIS    , 6.45247E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,          18, 9.00000E-01,MAXI_ABS,N322    ,VMIS    , 3.52361E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,          18, 9.00000E-01,MINI_ABS,N3071   ,VMIS    , 6.45247E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,          19, 9.50000E-01,MAX     ,N322    ,VMIS    , 3.53431E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,          19, 9.50000E-01,MIN     ,N3141   ,VMIS    , 7.62828E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,          19, 9.50000E-01,MAXI_ABS,N322    ,VMIS    , 3.53431E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,          19, 9.50000E-01,MINI_ABS,N3141   ,VMIS    , 7.62828E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,          20, 1.00000E+00,MAX     ,N322    ,VMIS    , 3.54537E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,          20, 1.00000E+00,MIN     ,N3141   ,VMIS    , 7.86076E+03
+vmis_max        ,0000000d,SIEQ_NOEU       ,          20, 1.00000E+00,MAXI_ABS,N322    ,VMIS    , 3.54537E+05
+vmis_max        ,0000000d,SIEQ_NOEU       ,          20, 1.00000E+00,MINI_ABS,N3141   ,VMIS    , 7.86076E+03
+v1_max          ,0000000d,VARI_NOEU       ,           0, 0.00000E+00,MAX     ,N1      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           0, 0.00000E+00,MIN     ,N1      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           0, 0.00000E+00,MAXI_ABS,N1      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           0, 0.00000E+00,MINI_ABS,N1      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           1, 5.00000E-02,MAX     ,N1      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           1, 5.00000E-02,MIN     ,N1      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           1, 5.00000E-02,MAXI_ABS,N1      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           1, 5.00000E-02,MINI_ABS,N1      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           2, 1.00000E-01,MAX     ,N1      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           2, 1.00000E-01,MIN     ,N1      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           2, 1.00000E-01,MAXI_ABS,N1      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           2, 1.00000E-01,MINI_ABS,N1      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           3, 1.50000E-01,MAX     ,N3212   ,V1      , 2.04629E-05
+v1_max          ,0000000d,VARI_NOEU       ,           3, 1.50000E-01,MIN     ,N1      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           3, 1.50000E-01,MAXI_ABS,N3212   ,V1      , 2.04629E-05
+v1_max          ,0000000d,VARI_NOEU       ,           3, 1.50000E-01,MINI_ABS,N1      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           4, 2.00000E-01,MAX     ,N3178   ,V1      , 6.21584E-05
+v1_max          ,0000000d,VARI_NOEU       ,           4, 2.00000E-01,MIN     ,N1      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           4, 2.00000E-01,MAXI_ABS,N3178   ,V1      , 6.21584E-05
+v1_max          ,0000000d,VARI_NOEU       ,           4, 2.00000E-01,MINI_ABS,N1      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           5, 2.50000E-01,MAX     ,N3178   ,V1      , 1.43802E-04
+v1_max          ,0000000d,VARI_NOEU       ,           5, 2.50000E-01,MIN     ,N1      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           5, 2.50000E-01,MAXI_ABS,N3178   ,V1      , 1.43802E-04
+v1_max          ,0000000d,VARI_NOEU       ,           5, 2.50000E-01,MINI_ABS,N1      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           6, 3.00000E-01,MAX     ,N3178   ,V1      , 2.50848E-04
+v1_max          ,0000000d,VARI_NOEU       ,           6, 3.00000E-01,MIN     ,N2      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           6, 3.00000E-01,MAXI_ABS,N3178   ,V1      , 2.50848E-04
+v1_max          ,0000000d,VARI_NOEU       ,           6, 3.00000E-01,MINI_ABS,N2      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           7, 3.50000E-01,MAX     ,N3178   ,V1      , 3.67604E-04
+v1_max          ,0000000d,VARI_NOEU       ,           7, 3.50000E-01,MIN     ,N2      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           7, 3.50000E-01,MAXI_ABS,N3178   ,V1      , 3.67604E-04
+v1_max          ,0000000d,VARI_NOEU       ,           7, 3.50000E-01,MINI_ABS,N2      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           8, 4.00000E-01,MAX     ,N3178   ,V1      , 4.99975E-04
+v1_max          ,0000000d,VARI_NOEU       ,           8, 4.00000E-01,MIN     ,N2      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           8, 4.00000E-01,MAXI_ABS,N3178   ,V1      , 4.99975E-04
+v1_max          ,0000000d,VARI_NOEU       ,           8, 4.00000E-01,MINI_ABS,N2      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           9, 4.50000E-01,MAX     ,N3178   ,V1      , 6.52146E-04
+v1_max          ,0000000d,VARI_NOEU       ,           9, 4.50000E-01,MIN     ,N5      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,           9, 4.50000E-01,MAXI_ABS,N3178   ,V1      , 6.52146E-04
+v1_max          ,0000000d,VARI_NOEU       ,           9, 4.50000E-01,MINI_ABS,N5      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,          10, 5.00000E-01,MAX     ,N3178   ,V1      , 8.02494E-04
+v1_max          ,0000000d,VARI_NOEU       ,          10, 5.00000E-01,MIN     ,N5      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,          10, 5.00000E-01,MAXI_ABS,N3178   ,V1      , 8.02494E-04
+v1_max          ,0000000d,VARI_NOEU       ,          10, 5.00000E-01,MINI_ABS,N5      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,          11, 5.50000E-01,MAX     ,N3178   ,V1      , 8.59239E-04
+v1_max          ,0000000d,VARI_NOEU       ,          11, 5.50000E-01,MIN     ,N5      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,          11, 5.50000E-01,MAXI_ABS,N3178   ,V1      , 8.59239E-04
+v1_max          ,0000000d,VARI_NOEU       ,          11, 5.50000E-01,MINI_ABS,N5      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,          12, 6.00000E-01,MAX     ,N3178   ,V1      , 9.17754E-04
+v1_max          ,0000000d,VARI_NOEU       ,          12, 6.00000E-01,MIN     ,N5      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,          12, 6.00000E-01,MAXI_ABS,N3178   ,V1      , 9.17754E-04
+v1_max          ,0000000d,VARI_NOEU       ,          12, 6.00000E-01,MINI_ABS,N5      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,          13, 6.50000E-01,MAX     ,N3178   ,V1      , 9.77473E-04
+v1_max          ,0000000d,VARI_NOEU       ,          13, 6.50000E-01,MIN     ,N5      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,          13, 6.50000E-01,MAXI_ABS,N3178   ,V1      , 9.77473E-04
+v1_max          ,0000000d,VARI_NOEU       ,          13, 6.50000E-01,MINI_ABS,N5      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,          14, 7.00000E-01,MAX     ,N3178   ,V1      , 1.03809E-03
+v1_max          ,0000000d,VARI_NOEU       ,          14, 7.00000E-01,MIN     ,N5      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,          14, 7.00000E-01,MAXI_ABS,N3178   ,V1      , 1.03809E-03
+v1_max          ,0000000d,VARI_NOEU       ,          14, 7.00000E-01,MINI_ABS,N5      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,          15, 7.50000E-01,MAX     ,N3178   ,V1      , 1.09950E-03
+v1_max          ,0000000d,VARI_NOEU       ,          15, 7.50000E-01,MIN     ,N5      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,          15, 7.50000E-01,MAXI_ABS,N3178   ,V1      , 1.09950E-03
+v1_max          ,0000000d,VARI_NOEU       ,          15, 7.50000E-01,MINI_ABS,N5      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,          16, 8.00000E-01,MAX     ,N3178   ,V1      , 1.16163E-03
+v1_max          ,0000000d,VARI_NOEU       ,          16, 8.00000E-01,MIN     ,N5      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,          16, 8.00000E-01,MAXI_ABS,N3178   ,V1      , 1.16163E-03
+v1_max          ,0000000d,VARI_NOEU       ,          16, 8.00000E-01,MINI_ABS,N5      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,          17, 8.50000E-01,MAX     ,N3178   ,V1      , 1.22435E-03
+v1_max          ,0000000d,VARI_NOEU       ,          17, 8.50000E-01,MIN     ,N5      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,          17, 8.50000E-01,MAXI_ABS,N3178   ,V1      , 1.22435E-03
+v1_max          ,0000000d,VARI_NOEU       ,          17, 8.50000E-01,MINI_ABS,N5      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,          18, 9.00000E-01,MAX     ,N3178   ,V1      , 1.28760E-03
+v1_max          ,0000000d,VARI_NOEU       ,          18, 9.00000E-01,MIN     ,N5      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,          18, 9.00000E-01,MAXI_ABS,N3178   ,V1      , 1.28760E-03
+v1_max          ,0000000d,VARI_NOEU       ,          18, 9.00000E-01,MINI_ABS,N5      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,          19, 9.50000E-01,MAX     ,N3178   ,V1      , 1.35138E-03
+v1_max          ,0000000d,VARI_NOEU       ,          19, 9.50000E-01,MIN     ,N5      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,          19, 9.50000E-01,MAXI_ABS,N3178   ,V1      , 1.35138E-03
+v1_max          ,0000000d,VARI_NOEU       ,          19, 9.50000E-01,MINI_ABS,N5      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,          20, 1.00000E+00,MAX     ,N3178   ,V1      , 1.41566E-03
+v1_max          ,0000000d,VARI_NOEU       ,          20, 1.00000E+00,MIN     ,N5      ,V1      , 0.00000E+00
+v1_max          ,0000000d,VARI_NOEU       ,          20, 1.00000E+00,MAXI_ABS,N3178   ,V1      , 1.41566E-03
+v1_max          ,0000000d,VARI_NOEU       ,          20, 1.00000E+00,MINI_ABS,N5      ,V1      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           0, 0.00000E+00,MAX     ,N1      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           0, 0.00000E+00,MIN     ,N1      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           0, 0.00000E+00,MAXI_ABS,N1      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           0, 0.00000E+00,MINI_ABS,N1      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           1, 5.00000E-02,MAX     ,N1      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           1, 5.00000E-02,MIN     ,N1      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           1, 5.00000E-02,MAXI_ABS,N1      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           1, 5.00000E-02,MINI_ABS,N1      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           2, 1.00000E-01,MAX     ,N1      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           2, 1.00000E-01,MIN     ,N1      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           2, 1.00000E-01,MAXI_ABS,N1      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           2, 1.00000E-01,MINI_ABS,N1      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           3, 1.50000E-01,MAX     ,N212    ,V2      , 2.80194E-04
+v2_max          ,0000000d,VARI_NOEU       ,           3, 1.50000E-01,MIN     ,N1      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           3, 1.50000E-01,MAXI_ABS,N212    ,V2      , 2.80194E-04
+v2_max          ,0000000d,VARI_NOEU       ,           3, 1.50000E-01,MINI_ABS,N1      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           4, 2.00000E-01,MAX     ,N212    ,V2      , 6.75309E-04
+v2_max          ,0000000d,VARI_NOEU       ,           4, 2.00000E-01,MIN     ,N1      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           4, 2.00000E-01,MAXI_ABS,N212    ,V2      , 6.75309E-04
+v2_max          ,0000000d,VARI_NOEU       ,           4, 2.00000E-01,MINI_ABS,N1      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           5, 2.50000E-01,MAX     ,N212    ,V2      , 1.27338E-03
+v2_max          ,0000000d,VARI_NOEU       ,           5, 2.50000E-01,MIN     ,N1      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           5, 2.50000E-01,MAXI_ABS,N212    ,V2      , 1.27338E-03
+v2_max          ,0000000d,VARI_NOEU       ,           5, 2.50000E-01,MINI_ABS,N1      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           6, 3.00000E-01,MAX     ,N212    ,V2      , 2.04914E-03
+v2_max          ,0000000d,VARI_NOEU       ,           6, 3.00000E-01,MIN     ,N2      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           6, 3.00000E-01,MAXI_ABS,N212    ,V2      , 2.04914E-03
+v2_max          ,0000000d,VARI_NOEU       ,           6, 3.00000E-01,MINI_ABS,N2      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           7, 3.50000E-01,MAX     ,N215    ,V2      , 2.93599E-03
+v2_max          ,0000000d,VARI_NOEU       ,           7, 3.50000E-01,MIN     ,N2      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           7, 3.50000E-01,MAXI_ABS,N215    ,V2      , 2.93599E-03
+v2_max          ,0000000d,VARI_NOEU       ,           7, 3.50000E-01,MINI_ABS,N2      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           8, 4.00000E-01,MAX     ,N215    ,V2      , 3.93265E-03
+v2_max          ,0000000d,VARI_NOEU       ,           8, 4.00000E-01,MIN     ,N2      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           8, 4.00000E-01,MAXI_ABS,N215    ,V2      , 3.93265E-03
+v2_max          ,0000000d,VARI_NOEU       ,           8, 4.00000E-01,MINI_ABS,N2      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           9, 4.50000E-01,MAX     ,N215    ,V2      , 4.96618E-03
+v2_max          ,0000000d,VARI_NOEU       ,           9, 4.50000E-01,MIN     ,N5      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,           9, 4.50000E-01,MAXI_ABS,N215    ,V2      , 4.96618E-03
+v2_max          ,0000000d,VARI_NOEU       ,           9, 4.50000E-01,MINI_ABS,N5      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,          10, 5.00000E-01,MAX     ,N215    ,V2      , 6.01872E-03
+v2_max          ,0000000d,VARI_NOEU       ,          10, 5.00000E-01,MIN     ,N5      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,          10, 5.00000E-01,MAXI_ABS,N215    ,V2      , 6.01872E-03
+v2_max          ,0000000d,VARI_NOEU       ,          10, 5.00000E-01,MINI_ABS,N5      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,          11, 5.50000E-01,MAX     ,N215    ,V2      , 6.41239E-03
+v2_max          ,0000000d,VARI_NOEU       ,          11, 5.50000E-01,MIN     ,N5      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,          11, 5.50000E-01,MAXI_ABS,N215    ,V2      , 6.41239E-03
+v2_max          ,0000000d,VARI_NOEU       ,          11, 5.50000E-01,MINI_ABS,N5      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,          12, 6.00000E-01,MAX     ,N215    ,V2      , 6.81297E-03
+v2_max          ,0000000d,VARI_NOEU       ,          12, 6.00000E-01,MIN     ,N5      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,          12, 6.00000E-01,MAXI_ABS,N215    ,V2      , 6.81297E-03
+v2_max          ,0000000d,VARI_NOEU       ,          12, 6.00000E-01,MINI_ABS,N5      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,          13, 6.50000E-01,MAX     ,N215    ,V2      , 7.21823E-03
+v2_max          ,0000000d,VARI_NOEU       ,          13, 6.50000E-01,MIN     ,N5      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,          13, 6.50000E-01,MAXI_ABS,N215    ,V2      , 7.21823E-03
+v2_max          ,0000000d,VARI_NOEU       ,          13, 6.50000E-01,MINI_ABS,N5      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,          14, 7.00000E-01,MAX     ,N215    ,V2      , 7.62773E-03
+v2_max          ,0000000d,VARI_NOEU       ,          14, 7.00000E-01,MIN     ,N5      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,          14, 7.00000E-01,MAXI_ABS,N215    ,V2      , 7.62773E-03
+v2_max          ,0000000d,VARI_NOEU       ,          14, 7.00000E-01,MINI_ABS,N5      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,          15, 7.50000E-01,MAX     ,N215    ,V2      , 8.03977E-03
+v2_max          ,0000000d,VARI_NOEU       ,          15, 7.50000E-01,MIN     ,N5      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,          15, 7.50000E-01,MAXI_ABS,N215    ,V2      , 8.03977E-03
+v2_max          ,0000000d,VARI_NOEU       ,          15, 7.50000E-01,MINI_ABS,N5      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,          16, 8.00000E-01,MAX     ,N215    ,V2      , 8.45229E-03
+v2_max          ,0000000d,VARI_NOEU       ,          16, 8.00000E-01,MIN     ,N5      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,          16, 8.00000E-01,MAXI_ABS,N215    ,V2      , 8.45229E-03
+v2_max          ,0000000d,VARI_NOEU       ,          16, 8.00000E-01,MINI_ABS,N5      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,          17, 8.50000E-01,MAX     ,N215    ,V2      , 8.86694E-03
+v2_max          ,0000000d,VARI_NOEU       ,          17, 8.50000E-01,MIN     ,N5      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,          17, 8.50000E-01,MAXI_ABS,N215    ,V2      , 8.86694E-03
+v2_max          ,0000000d,VARI_NOEU       ,          17, 8.50000E-01,MINI_ABS,N5      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,          18, 9.00000E-01,MAX     ,N215    ,V2      , 9.28297E-03
+v2_max          ,0000000d,VARI_NOEU       ,          18, 9.00000E-01,MIN     ,N5      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,          18, 9.00000E-01,MAXI_ABS,N215    ,V2      , 9.28297E-03
+v2_max          ,0000000d,VARI_NOEU       ,          18, 9.00000E-01,MINI_ABS,N5      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,          19, 9.50000E-01,MAX     ,N215    ,V2      , 9.69939E-03
+v2_max          ,0000000d,VARI_NOEU       ,          19, 9.50000E-01,MIN     ,N5      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,          19, 9.50000E-01,MAXI_ABS,N215    ,V2      , 9.69939E-03
+v2_max          ,0000000d,VARI_NOEU       ,          19, 9.50000E-01,MINI_ABS,N5      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,          20, 1.00000E+00,MAX     ,N215    ,V2      , 1.01172E-02
+v2_max          ,0000000d,VARI_NOEU       ,          20, 1.00000E+00,MIN     ,N5      ,V2      , 0.00000E+00
+v2_max          ,0000000d,VARI_NOEU       ,          20, 1.00000E+00,MAXI_ABS,N215    ,V2      , 1.01172E-02
+v2_max          ,0000000d,VARI_NOEU       ,          20, 1.00000E+00,MINI_ABS,N5      ,V2      , 0.00000E+00
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 0000000f CALCULE LE 06/12/2026 A 10:05:34 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,NOEUD,RESU,NOM_CHAM,NUME_ORDRE,INST,ABSC_CURV,COOR_X,COOR_Y,COOR_Z,DX,DY,DZ
+coronacion_centr,N1138   ,0000000d,DEPL            ,           0, 0.00000E+00, 0.00000E+00, 1.20000E+00, 6.00000E+00, 0.00000E+00, 0.00000E+00, 0.00000E+00, 0.00000E+00
+coronacion_centr,N1138   ,0000000d,DEPL            ,           1, 5.00000E-02, 0.00000E+00, 1.20000E+00, 6.00000E+00, 0.00000E+00, 2.73943E-04,-9.58692E-04,-2.28648E-20
+coronacion_centr,N1138   ,0000000d,DEPL            ,           2, 1.00000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 0.00000E+00, 5.47886E-04,-1.91738E-03,-1.06753E-20
+coronacion_centr,N1138   ,0000000d,DEPL            ,           3, 1.50000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 0.00000E+00, 8.16164E-04,-2.87656E-03,-1.27715E-24
+coronacion_centr,N1138   ,0000000d,DEPL            ,           4, 2.00000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 0.00000E+00, 1.07137E-03,-3.83674E-03, 4.93149E-26
+coronacion_centr,N1138   ,0000000d,DEPL            ,           5, 2.50000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 0.00000E+00, 1.28775E-03,-4.79909E-03,-5.73505E-24
+coronacion_centr,N1138   ,0000000d,DEPL            ,           6, 3.00000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 0.00000E+00, 1.45579E-03,-5.76306E-03, 2.00426E-26
+coronacion_centr,N1138   ,0000000d,DEPL            ,           7, 3.50000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 0.00000E+00, 1.59370E-03,-6.72830E-03,-5.86998E-24
+coronacion_centr,N1138   ,0000000d,DEPL            ,           8, 4.00000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 0.00000E+00, 1.71351E-03,-7.69458E-03, 1.33666E-23
+coronacion_centr,N1138   ,0000000d,DEPL            ,           9, 4.50000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 0.00000E+00, 1.81991E-03,-8.66194E-03,-6.39739E-24
+coronacion_centr,N1138   ,0000000d,DEPL            ,          10, 5.00000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 0.00000E+00, 1.91392E-03,-9.63167E-03,-1.72826E-26
+coronacion_centr,N1138   ,0000000d,DEPL            ,          11, 5.50000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 0.00000E+00, 1.87100E-03,-9.72255E-03,-1.46439E-26
+coronacion_centr,N1138   ,0000000d,DEPL            ,          12, 6.00000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 0.00000E+00, 1.82585E-03,-9.81360E-03, 3.30548E-27
+coronacion_centr,N1138   ,0000000d,DEPL            ,          13, 6.50000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 0.00000E+00, 1.77891E-03,-9.90481E-03, 2.06744E-25
+coronacion_centr,N1138   ,0000000d,DEPL            ,          14, 7.00000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 0.00000E+00, 1.73048E-03,-9.99617E-03, 3.75510E-25
+coronacion_centr,N1138   ,0000000d,DEPL            ,          15, 7.50000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 0.00000E+00, 1.68063E-03,-1.00876E-02,-2.31509E-26
+coronacion_centr,N1138   ,0000000d,DEPL            ,          16, 8.00000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 0.00000E+00, 1.62949E-03,-1.01792E-02,-7.52613E-26
+coronacion_centr,N1138   ,0000000d,DEPL            ,          17, 8.50000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 0.00000E+00, 1.57727E-03,-1.02708E-02,-2.19984E-25
+coronacion_centr,N1138   ,0000000d,DEPL            ,          18, 9.00000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 0.00000E+00, 1.52410E-03,-1.03625E-02,-2.30260E-25
+coronacion_centr,N1138   ,0000000d,DEPL            ,          19, 9.50000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 0.00000E+00, 1.46992E-03,-1.04543E-02, 1.97070E-25
+coronacion_centr,N1138   ,0000000d,DEPL            ,          20, 1.00000E+00, 0.00000E+00, 1.20000E+00, 6.00000E+00, 0.00000E+00, 1.41493E-03,-1.05461E-02,-2.40453E-25
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000010 CALCULE LE 06/12/2026 A 10:05:34 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,NOEUD,RESU,NOM_CHAM,NUME_ORDRE,INST,ABSC_CURV,COOR_X,COOR_Y,COOR_Z,DX,DY,DZ
+coronacion_extre,N1137   ,0000000d,DEPL            ,           0, 0.00000E+00, 0.00000E+00, 1.20000E+00, 6.00000E+00, 1.20000E+01, 0.00000E+00, 0.00000E+00, 0.00000E+00
+coronacion_extre,N1137   ,0000000d,DEPL            ,           1, 5.00000E-02, 0.00000E+00, 1.20000E+00, 6.00000E+00, 1.20000E+01, 2.26087E-04,-9.51924E-04, 0.00000E+00
+coronacion_extre,N1137   ,0000000d,DEPL            ,           2, 1.00000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 1.20000E+01, 4.52175E-04,-1.90385E-03, 0.00000E+00
+coronacion_extre,N1137   ,0000000d,DEPL            ,           3, 1.50000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 1.20000E+01, 6.76017E-04,-2.85590E-03, 0.00000E+00
+coronacion_extre,N1137   ,0000000d,DEPL            ,           4, 2.00000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 1.20000E+01, 8.94084E-04,-3.80826E-03, 0.00000E+00
+coronacion_extre,N1137   ,0000000d,DEPL            ,           5, 2.50000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 1.20000E+01, 1.09663E-03,-4.76126E-03, 0.00000E+00
+coronacion_extre,N1137   ,0000000d,DEPL            ,           6, 3.00000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 1.20000E+01, 1.27573E-03,-5.71485E-03, 0.00000E+00
+coronacion_extre,N1137   ,0000000d,DEPL            ,           7, 3.50000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 1.20000E+01, 1.43522E-03,-6.66949E-03, 0.00000E+00
+coronacion_extre,N1137   ,0000000d,DEPL            ,           8, 4.00000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 1.20000E+01, 1.58047E-03,-7.62517E-03, 0.00000E+00
+coronacion_extre,N1137   ,0000000d,DEPL            ,           9, 4.50000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 1.20000E+01, 1.71473E-03,-8.58190E-03, 0.00000E+00
+coronacion_extre,N1137   ,0000000d,DEPL            ,          10, 5.00000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 1.20000E+01, 1.83775E-03,-9.54100E-03, 0.00000E+00
+coronacion_extre,N1137   ,0000000d,DEPL            ,          11, 5.50000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 1.20000E+01, 1.81181E-03,-9.63198E-03, 0.00000E+00
+coronacion_extre,N1137   ,0000000d,DEPL            ,          12, 6.00000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 1.20000E+01, 1.78411E-03,-9.72309E-03, 0.00000E+00
+coronacion_extre,N1137   ,0000000d,DEPL            ,          13, 6.50000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 1.20000E+01, 1.75487E-03,-9.81431E-03, 0.00000E+00
+coronacion_extre,N1137   ,0000000d,DEPL            ,          14, 7.00000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 1.20000E+01, 1.72437E-03,-9.90565E-03, 0.00000E+00
+coronacion_extre,N1137   ,0000000d,DEPL            ,          15, 7.50000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 1.20000E+01, 1.69273E-03,-9.99708E-03, 0.00000E+00
+coronacion_extre,N1137   ,0000000d,DEPL            ,          16, 8.00000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 1.20000E+01, 1.65990E-03,-1.00886E-02, 0.00000E+00
+coronacion_extre,N1137   ,0000000d,DEPL            ,          17, 8.50000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 1.20000E+01, 1.62617E-03,-1.01801E-02, 0.00000E+00
+coronacion_extre,N1137   ,0000000d,DEPL            ,          18, 9.00000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 1.20000E+01, 1.59170E-03,-1.02717E-02, 0.00000E+00
+coronacion_extre,N1137   ,0000000d,DEPL            ,          19, 9.50000E-01, 0.00000E+00, 1.20000E+00, 6.00000E+00, 1.20000E+01, 1.55651E-03,-1.03633E-02, 0.00000E+00
+coronacion_extre,N1137   ,0000000d,DEPL            ,          20, 1.00000E+00, 0.00000E+00, 1.20000E+00, 6.00000E+00, 1.20000E+01, 1.52071E-03,-1.04550E-02, 0.00000E+00
+

@@ -1,0 +1,328 @@
+# -*- coding: utf-8 -*-
+"""Práctica 2 MMC: muro de contención en ménsula en deformación plana.
+
+Ficha de la corrida
+-------------------
+- Práctica: P02, muro en ménsula en deformación plana (D_PLAN): de la
+  elasticidad lineal bimaterial a la plasticidad geotécnica de Mohr-Coulomb.
+- Etapa:    2, elastoplasticidad incremental con STAT_NON_LINE multimaterial:
+  el muro mantiene comportamiento elástico (ELAS) mientras el suelo de
+  cimentación más relleno (suelo) pasa a MOHR_COULOMB con flujo no asociado
+  (ANGDIL < PHI). Las cargas se aplican de forma secuencial con dos rampas
+  (t en [0, 0.5] gravedad geoestática; t en [0.5, 1.0] sobrecarga) y pasos
+  con subdivisión automática ante error de convergencia. Permite observar la
+  cuña activa de Rankine/Coulomb y el bulbo de plastificación bajo la puntera
+  que la etapa elástica (muro_lineal.comm) solo delata como tracciones
+  irreales.
+- Versión:  Code_Aster 15.x / 16.x (fichero de comandos estándar de lote;
+  DEBUT() sin palabra clave adicional y FIN() al final).
+- Entrada:  UNITE=20, la misma malla MED Mesh1_muro.med de la etapa 1,
+  generada por muro_geom_smesh.py y asociada por el gestor del estudio.
+  Grupos empleados: caras hormigon y suelo; aristas base (y = -6.0 m),
+  laterales (x = -8.0 m y x = 16.0 m) y sobrecarga (y = 6.0 m, x >= 1.8 m);
+  nodo coronacion en (1.2, 6.0, 0.0).
+- Salidas:  UNITE=26 -> resultados_muro_mohr_coulomb.csv, tablas de
+  POST_RELEVE_T (asociadas en AsterStudy o en el .export); UNITE=27 ->
+  perfil_trasdos_mc.csv (corte vertical en x = 1.85 m, y en [0.0, 6.0] m,
+  31 puntos, con SIGM_NOEU y VARI_NOEU en INST=1.0); UNITE=28 ->
+  perfil_base_mc.csv (corte horizontal bajo la zapata en y = -0.85 m,
+  x en [0.0, 4.2] m, 25 puntos, con SIGM_NOEU y V2 en INST=1.0); UNITE=80 ->
+  fichero MED de campos (.rmed) asociado por el gestor del estudio.
+
+Unidades SI: dominio x en [-8.0, 16.0] m y y en [-6.0, 6.0] m; zapata de
+B = 4.2 m con canto 0.8 m, fuste de 0.6 m de espesor hasta la coronación en
+y = 6.0 m; hormigón E = 30.0e9 Pa, nu = 0.20, rho = 2500 kg/m3; suelo
+E = 50.0e6 Pa, nu = 0.30, rho = 1900 kg/m3, c = 15.0e3 Pa, phi = 30.0°,
+psi = 10.0°; g = 9.81 m/s2; sobrecarga q = -20.0e3 N/m.
+"""
+
+DEBUT()
+
+# --- Modelo ------------------------------------------------------------------
+# La misma malla y los mismos grupos que en la etapa elástica (véase
+# muro_lineal.comm), también en deformación plana D_PLAN: franja unitaria de
+# 1 m de espesor de un muro largo en la dirección perpendicular al plano XY.
+mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+modelo = AFFE_MODELE(MAILLAGE=mail,
+                     AFFE=_F(TOUT='OUI', PHENOMENE='MECANIQUE',
+                             MODELISATION='D_PLAN'))
+
+# --- Materiales --------------------------------------------------------------
+# Hormigón del muro (S4): sigue elástico lineal isótropo. No se modela la
+# fisuración del hormigón: es una decisión didáctica de la práctica (S10),
+# centrada en el suelo, no un olvido. La densidad va dentro de ELAS con RHO=
+# (no existe palabra clave de densidad suelta en v15/v16).
+horm = DEFI_MATERIAU(ELAS=_F(E=30.0e9, NU=0.2, RHO=2500.0, ALPHA=0.0))
+
+# Suelo de cimentación más relleno (S4): elasticidad más Mohr-Coulomb. Detalles
+# de sintaxis y física contrastados (U4.43.01 sección 10.8 y R7.01.28):
+# - COHESION se da en Pa y PHI y ANGDIL en GRADOS, no en radianes.
+# - ELAS es obligatorio junto a MOHR_COULOMB (el cono necesita el módulo
+#   elástico para la ley de incremento elástico y el retorno radial).
+# - Flujo no asociado: ANGDIL = 10° < PHI = 30°; el potencial plástico es un
+#   cono de ángulo psi y el suelo dilata menos de lo que predijo el flujo
+#   asociado, como observan los suelos reales.
+# - La ley no dispone de ninguna palabra clave de corte a tracción: el vértice
+#   de tracción del cono, c/tan(phi) = 15000/tan(30°) = 25980.8 Pa
+#   (aprox. 25.98 kPa), es una consecuencia geométrica de la envolvente
+#   (con sigma2 = 0 y tracción mayor el círculo de Mohr no cabe bajo la recta
+#   de fluencia) y actúa como límite suave del modelo plástico, no como
+#   umbral de rotura frágil. Para imponer un corte de tracción estricto haría
+#   falta otra ley con corte a tracción (por ejemplo RANKINE o la variante
+#   MFront del cono con tensión máxima), que excede el alcance de la práctica.
+suel = DEFI_MATERIAU(ELAS=_F(E=50.0e6, NU=0.3, RHO=1900.0, ALPHA=0.0),
+                     MOHR_COULOMB=_F(COHESION=15.0e3, PHI=30.0,
+                                     ANGDIL=10.0))
+
+# Asignación bimaterial sobre la malla conforme, igual que en la etapa 1.
+mater = AFFE_MATERIAU(MAILLAGE=mail, MODELE=modelo,
+                      AFFE=(_F(GROUP_MA='hormigon', MATER=horm),
+                            _F(GROUP_MA='suelo', MATER=suel)))
+
+# --- Tiempo: rampas secuenciales y discretización -----------------------------
+# Rampa secuencial (S10) con DEFI_FONCTION: VALE son pares abscisa/valor del
+# parámetro INST (U4.31.02) con interpolación lineal por defecto. rampa_g
+# lleva la gravedad de 0 a 1 en t en [0, 0.5] (fase geoestática: el conjunto
+# terreno-muro-relleno se equilibra bajo peso propio, como un relleno ya
+# construido) y se mantiene en 1 después; rampa_q mantiene la sobrecarga nula
+# hasta t = 0.5 y la lleva de 0 a 1 en t en [0.5, 1.0] (fase de sobrecarga).
+# El sentido físico de aplicar así las cargas: primero se instala el campo
+# geoestático y después actúa la sobrecarga sobre la coronación del relleno,
+# que aumenta el empuje sobre el muro y dispara el paso hacia el estado
+# activo. Aplicar todo simultáneamente mezclaría ambos efectos e impediría
+# observar la evolución de la cuña en las dos fases que separa el postproceso
+# (t <= 0.5 y t > 0.5).
+rampa_g = DEFI_FONCTION(NOM_PARA='INST',
+                        VALE=(0.0, 0.0, 0.5, 1.0, 1.0, 1.0))
+rampa_q = DEFI_FONCTION(NOM_PARA='INST',
+                        VALE=(0.0, 0.0, 0.5, 0.0, 1.0, 1.0))
+
+# Discretización temporal: lista base de 21 instantes en [0, 1] con paso
+# nominal 0.05 (20 intervalos), que es la malla temporal con la que el
+# postproceso separa las dos fases. Con METHODE='AUTO' el paso puede
+# adaptarse y DEFI_LIST exige acotarlo: PAS_MAXI = 0.05 es el propio paso
+# nominal (que AUTO no debe superar) y PAS_MINI = 4.0e-5 queda por debajo del
+# paso más pequeño alcanzable con la subdivisión en cascada
+# 0.05/4**5 = 4.88e-5 (SUBD_PAS = 4, SUBD_NIVEAU = 5), para que la acción
+# DECOUPE pueda agotar sus cinco niveles antes de chocar con el límite. La
+# sintaxis de fallo es la real de U4.34.03 (ECHEC con EVENEMENT='ERREUR' y
+# ACTION='DECOUPE'; la antigua clave ADAPTABILITE no aplica para subdivisión por fallo).
+instantes_base = DEFI_LIST_REEL(DEBUT=0.0,
+                                INTERVALLE=_F(JUSQU_A=1.0, NOMBRE=20))
+linst = DEFI_LIST_INST(DEFI_LIST=_F(LIST_INST=instantes_base,
+                                    PAS_MINI=4.0e-5, PAS_MAXI=0.05),
+                       METHODE='AUTO',
+                       ECHEC=_F(EVENEMENT='ERREUR', ACTION='DECOUPE',
+                                SUBD_METHODE='MANUEL', SUBD_PAS=4,
+                                SUBD_NIVEAU=5))
+
+# --- Cargas ------------------------------------------------------------------
+# Condiciones cinemáticas idénticas a la etapa 1 (S7.5; el detalle físico del
+# DY libre en laterales se comenta en muro_lineal.comm). En STAT_NON_LINE las
+# condiciones cinemáticas entran como una carga EXCIT sin FONC_MULT: se
+# aplican completas desde t = 0 y no se rampan, porque son condiciones
+# cinemáticas y no acciones variables.
+bc_geo = AFFE_CHAR_MECA(MODELE=modelo,
+                        DDL_IMPO=(_F(GROUP_MA='base', DX=0.0, DY=0.0),
+                                  _F(GROUP_MA='laterales', DX=0.0)))
+
+# Peso propio: una sola ocurrencia de PESANTEUR para los dos materiales
+# (U4.44.01, sección 6.9); DIRECTION exige tres componentes en v15/v16 y las
+# densidades se toman del RHO de cada ELAS. La rampa temporal se aplica en EXCIT.
+bc_peso = AFFE_CHAR_MECA(MODELE=modelo,
+                         PESANTEUR=_F(GROUP_MA=('hormigon', 'suelo'),
+                                      GRAVITE=9.81, DIRECTION=(0.0, -1.0, 0.0)))
+
+# Sobrecarga lineica vertical (S5): FY con signo negativo porque el eje Y
+# apunta hacia arriba. FONC_MULT no va dentro de FORCE_CONTOUR: la rampa se
+# asocia en STAT_NON_LINE(EXCIT=_F(CHARGE=..., FONC_MULT=...))
+# (U4.44.01 y U4.51.03).
+bc_carga = AFFE_CHAR_MECA(MODELE=modelo,
+                          FORCE_CONTOUR=_F(GROUP_MA='sobrecarga',
+                                           FY=-20.0e3))
+
+# --- Resolución no lineal ------------------------------------------------------
+# Dos EXCIT con FONC_MULT distintos aplican las rampas secuenciales sobre la
+# misma resolución; la carga cinemática va sin FONC_MULT. COMPORTEMENT se
+# reparte por grupos (U4.51.03 admite la selección espacial en el factor):
+# ELAS en el muro y MOHR_COULOMB en el suelo, con deformación PETIT en ambos.
+# NEWTON con MATRICE='TANGENTE' y REAC_ITER=1 reensambla la tangente
+# consistente en cada iteración. ITER_GLOB_MAXI=30: con flujo no asociado
+# (ANGDIL = 10° < PHI = 30°) la tangente consistente no es simétrica y la
+# convergencia de Newton se ralentiza cerca del vértice del cono y de sus
+# aristas, de modo que el límite habitual queda corto; 30 iteraciones dan
+# margen sin enmascarar divergencia, porque un paso que agote el límite
+# dispara la subdivisión DECOUPE antes de fallar la corrida. La tolerancia
+# RESI_GLOB_RELA = 1e-6 mantiene el criterio estricto en todo caso.
+resu = STAT_NON_LINE(MODELE=modelo, CHAM_MATER=mater,
+                     EXCIT=(_F(CHARGE=bc_geo),
+                            _F(CHARGE=bc_peso, FONC_MULT=rampa_g),
+                            _F(CHARGE=bc_carga, FONC_MULT=rampa_q)),
+                     INCREMENT=_F(LIST_INST=linst),
+                     COMPORTEMENT=(_F(GROUP_MA='hormigon', RELATION='ELAS',
+                                      DEFORMATION='PETIT'),
+                                   _F(GROUP_MA='suelo',
+                                      RELATION='MOHR_COULOMB',
+                                      DEFORMATION='PETIT')),
+                     NEWTON=_F(MATRICE='TANGENTE', REAC_ITER=1),
+                     CONVERGENCE=_F(RESI_GLOB_RELA=1.0e-6,
+                                    ITER_GLOB_MAXI=30))
+
+# Campos a nodos (U4.81.04): SIGM_NOEU, SIEQ_NOEU (en CRITERES, nunca en la
+# lista de CONTRAINTE), EPSI_NOEU y VARI_NOEU (variables internas a nodos;
+# clave válida en v15/v16, hoja HS2b). reuse devuelve el concepto enriquecido.
+resu = CALC_CHAMP(reuse=resu, RESULTAT=resu,
+                  CONTRAINTE=('SIGM_NOEU', ),
+                  CRITERES=('SIEQ_NOEU', ),
+                  DEFORMATION=('EPSI_NOEU', ),
+                  VARI_INTERNE=('VARI_NOEU', ))
+
+# --- Variables internas de MOHR_COULOMB: qué mirar ----------------------------
+# La ley declara tres variables internas (U4.51.11 sección 4.4.9.2; catálogo
+# nom_vari = ("EPSPVOL", "EPSPEQ", "INDIPLAS")): V1 es la deformación
+# plástica volumétrica, V2 la deformación plástica desviadora acumulada y V3
+# un indicador de activación (1/0). El enunciado de la práctica pedía la cuña
+# activa en V1, pero V1 es la dilatancia: con flujo no asociado
+# (ANGDIL = 10° < PHI = 30°) el suelo dilata al fluir, así que V1 es positiva
+# en la cuña y tiene interés didáctico propio; la medida de plastificación
+# acumulada, análoga de la deformación plástica equivalente p de la ley de
+# Von Mises con endurecimiento, es V2. Por eso se archivan y tabulan ambas:
+# v1_max (dilatancia) y v2_max (plastificación acumulada); la cuña activa se
+# observa en V2 y el reparto en las dos fases de la rampa lo hace el
+# postproceso sobre esas series.
+# Geotecnia de referencia para leer los campos: la cuña activa de Rankine tras
+# el trasdós desliza sobre planos que forman theta = 45° + phi/2 = 60.0° con
+# la horizontal y produce el empuje activo Ka = tan^2(45° - phi/2) = 1/3 por
+# unidad de altura (el postproceso recomputa ambos valores). La plastificación
+# no se queda en la cuña: la resultante del empuje activo más la sobrecarga,
+# inclinada y excéntrica respecto del centro de la zapata, concentra la
+# presión de contacto bajo el borde de la puntera (x = 0), y ahí nace el
+# bulbo de plastificación característico, que la etapa elástica solo delataba
+# como tracciones irreales por encima del vértice c/tan(phi) approx. 25.98
+# kPa.
+tab_ext = POST_RELEVE_T(ACTION=(
+    _F(OPERATION='EXTREMA', INTITULE='vmis_max', RESULTAT=resu,
+       NOM_CHAM='SIEQ_NOEU', NOM_CMP=('VMIS', ),
+       GROUP_MA=('suelo', ), TOUT_ORDRE='OUI'),
+    _F(OPERATION='EXTREMA', INTITULE='v1_max', RESULTAT=resu,
+       NOM_CHAM='VARI_NOEU', NOM_CMP=('V1', ),
+       GROUP_MA=('suelo', ), TOUT_ORDRE='OUI'),
+    _F(OPERATION='EXTREMA', INTITULE='v2_max', RESULTAT=resu,
+       NOM_CHAM='VARI_NOEU', NOM_CMP=('V2', ),
+       GROUP_MA=('suelo', ), TOUT_ORDRE='OUI'),
+))
+
+# Desplazamiento de coronación por instante (nodo coronacion): EXTRACTION de
+# DX y DY en todos los órdenes. La tabla es ancha (INTITULE, NOEUD, RESU,
+# NOM_CHAM, NUME_ORDRE, INST, ABSC_CURV, COOR_X, COOR_Y, COOR_Z, DX, DY;
+# U4.81.21), con una fila por instante y columnas extra toleradas por el
+# postproceso.
+tab_cor = POST_RELEVE_T(ACTION=_F(OPERATION='EXTRACTION',
+                                  INTITULE='coronacion', RESULTAT=resu,
+                                  NOM_CHAM='DEPL', NOM_CMP=('DX', 'DY'),
+                                  GROUP_NO=('coronacion', ),
+                                  TOUT_ORDRE='OUI'))
+
+# --- Resultados a fichero de texto -------------------------------------------
+# Unidad 26 (resultados_muro_mohr_coulomb.csv) asociada desde AsterStudy o .export.
+
+# Volcado CSV con FORMAT='TABLEAU' y SEPARATEUR=',' (U4.91.03; no existe un
+# formato CSV propio). Como en la etapa 1, el orden de volcado es deliberado:
+# primero la tabla tidy de extremos (cabecera INTITULE/VALE, una serie por
+# INTITULE en todos los instantes) y al final la ancha de coronación, para
+# que un lector de un solo formato por fichero con prioridad tidy encuentre
+# primero las series. EXTREMA emite el par MAX/MIN por ACTION y por
+# instante; el postproceso re-verifica los extremos sobre cada magnitud.
+IMPR_TABLE(TABLE=tab_ext, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_cor, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+
+# --- Perfiles MACR_LIGN_COUPE en el instante final (INST = 1.0) --------------
+# 1) Perfil vertical en el trasdós (x = 1.85 m, y en [0.0, 6.0] m, 31 puntos):
+#    tensiones SIGM_NOEU (SIXX, SIYY, SIXY) y variables internas VARI_NOEU
+#    (V1 dilatancia, V2 plastificación desviadora acumulada, V3 indicador)
+#    para integrar el empuje E_h, su centro de empujes y_E y evaluar la bondad
+#    de las aproximaciones clásicas (Rankine cohesivo/granular, K_el y K0).
+# Unidad 27 (perfil_trasdos_mc.csv) asociada desde AsterStudy o .export.
+
+tab_trasdos_sigm = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=1.0,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='perfil_trasdos_mc_sigm',
+        TYPE='SEGMENT',
+        NB_POINTS=31,
+        COOR_ORIG=(1.85, 0.0),
+        COOR_EXTR=(1.85, 6.0),
+    ),
+)
+
+tab_trasdos_vari = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=1.0,
+    NOM_CHAM='VARI_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='perfil_trasdos_mc_vari',
+        TYPE='SEGMENT',
+        NB_POINTS=31,
+        COOR_ORIG=(1.85, 0.0),
+        COOR_EXTR=(1.85, 6.0),
+    ),
+)
+
+IMPR_TABLE(TABLE=tab_trasdos_sigm, UNITE=27, FORMAT='TABLEAU', SEPARATEUR=',',
+           NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y',
+                     'SIXX', 'SIYY', 'SIXY'))
+IMPR_TABLE(TABLE=tab_trasdos_vari, UNITE=27, FORMAT='TABLEAU', SEPARATEUR=',',
+           NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y',
+                     'V1', 'V2', 'V3'))
+
+# 2) Perfil horizontal bajo la zapata (y = -0.85 m, x en [0.0, 4.2] m,
+#    25 puntos): tensiones verticales/tangenciales bajo la solera y
+#    plastificación acumulada V2 en el bulbo bajo la puntera.
+# Unidad 28 (perfil_base_mc.csv) asociada desde AsterStudy o .export.
+
+tab_base_sigm = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=1.0,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='perfil_base_mc_sigm',
+        TYPE='SEGMENT',
+        NB_POINTS=25,
+        COOR_ORIG=(0.0, -0.85),
+        COOR_EXTR=(4.2, -0.85),
+    ),
+)
+
+tab_base_vari = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=1.0,
+    NOM_CHAM='VARI_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='perfil_base_mc_vari',
+        TYPE='SEGMENT',
+        NB_POINTS=25,
+        COOR_ORIG=(0.0, -0.85),
+        COOR_EXTR=(4.2, -0.85),
+    ),
+)
+
+IMPR_TABLE(TABLE=tab_base_sigm, UNITE=28, FORMAT='TABLEAU', SEPARATEUR=',',
+           NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y',
+                     'SIYY', 'SIXY'))
+IMPR_TABLE(TABLE=tab_base_vari, UNITE=28, FORMAT='TABLEAU', SEPARATEUR=',',
+           NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'V2'))
+
+# --- Archivo MED para ParaVis -------------------------------------------------
+# Sin MODELE= (U7.05.21). TOUT_CHAM='OUI' con TOUT_ORDRE='OUI' archiva todos
+# los campos y todos los instantes: DEPL, SIGM_NOEU, SIEQ_NOEU, EPSI_NOEU y
+# VARI_NOEU. IMPR_NOM_VARI='NON' exporta las componentes de las variables
+# internas con sus nombres literales V1, V2, V3, que son los que ParaView
+# muestra al pintar la cuña activa y el bulbo bajo la puntera.
+IMPR_RESU(FORMAT='MED', UNITE=80,
+          RESU=_F(RESULTAT=resu, TOUT_CHAM='OUI', TOUT_ORDRE='OUI',
+                  IMPR_NOM_VARI='NON'))
+
+FIN()
