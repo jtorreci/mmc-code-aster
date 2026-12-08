@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prácticas de Salome-Meca y Code_Aster · MMC</title>
+<style>
+:root{--p:#0b6e6e;--p2:#e8f3f3;--t:#1f2a2a;--g:#5b6b6b}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--t);background:#f7f9f9;line-height:1.5}
+header{background:var(--p);color:#fff;padding:2.2rem 1.2rem 1.8rem}
+header .in,main{max-width:1180px;margin:0 auto}
+header h1{margin:0 0 .3rem;font-size:1.7rem}
+header p{margin:.2rem 0;opacity:.92}
+.botones{margin-top:1rem;display:flex;flex-wrap:wrap;gap:.6rem}
+.botones a{background:#fff;color:var(--p);padding:.5rem .9rem;border-radius:6px;text-decoration:none;font-weight:600}
+main{padding:1.5rem 1.2rem 3rem}
+.aviso{background:#fff;border-left:4px solid #c0392b;padding:.8rem 1rem;margin-bottom:1.5rem;border-radius:4px}
+.rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:1.2rem}
+.tarjeta{background:#fff;border:1px solid #d8e2e2;border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.tarjeta img{width:100%;aspect-ratio:16/9;object-fit:cover;background:#fff;border-bottom:1px solid #e3eaea}
+.cuerpo{padding:.9rem 1rem 1rem}
+.etiqueta{margin:0;color:var(--p);font-weight:700;font-size:.85rem;text-transform:uppercase;letter-spacing:.04em}
+h3{margin:.15rem 0 .4rem;font-size:1.15rem}
+.grupos{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-top:.6rem}
+.grupo h4{margin:0 0 .2rem;font-size:.8rem;color:var(--g);text-transform:uppercase}
+.grupo ul{list-style:none;margin:0;padding:0;font-size:.82rem}
+.grupo li{margin:.12rem 0;word-break:break-all}
+a{color:var(--p)}
+.carpeta{font-size:.78rem;color:var(--g);margin:.7rem 0 0}
+footer{text-align:center;color:var(--g);font-size:.85rem;padding:1rem}
+@media(max-width:420px){.grupos{grid-template-columns:1fr}}
+</style></head><body>
+<header><div class="in">
+<h1>Prácticas de Salome-Meca y Code_Aster</h1>
+<p>Material del <em>Manual de prácticas de Cálculo Estructural y Geotécnico</em>.
+Mecánica de Medios Continuos · Máster en Ingeniería de Caminos, Canales y Puertos ·
+Escuela Politécnica, Universidad de Extremadura.</p>
+<div class="botones">
+<a href="https://github.com/jtorreci/mmc-code-aster">Repositorio en GitHub</a>
+<a href="https://github.com/jtorreci/mmc-code-aster/archive/refs/heads/main.zip">Descargar todo (ZIP)</a>
+</div></div></header>
+<main>
+<div class="aviso">Descomprime el ZIP en una carpeta sin espacios ni tildes. Los comentarios
+de los <code>.comm</code> van sin tildes a propósito: AsterStudy en Windows los lee con otra
+codificación y falla con ellas (apartado 1.5.2 del manual). Cada práctica trae los
+resultados reales en CSV para probar los postprocesos sin calcular.</div>
+<section class="rejilla">
+<article class="tarjeta">
+  <img src="img/p01_0_malla_agujero.jpg" alt="Introducción: geometría y malla en Salome" loading="lazy">
+  <div class="cuerpo">
+    <p class="etiqueta">Capítulo 1</p>
+    <h3>Introducción: geometría y malla en Salome</h3>
+    <p>Placa construida en GEOM y SHAPER y mallada en SMESH con una sub-malla local en el agujero. Es el ejemplo del capítulo 1 del manual.</p>
+    <div class="grupos"><div class="grupo"><h4>Preproceso</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/modulo_00_intro/0b_geometria/scripts/placa_geom.py">placa_geom.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/modulo_00_intro/0c_mallado/scripts/placa_smesh.py">placa_smesh.py</a></li></ul></div></div>
+    <p class="carpeta">Carpeta: <a href="https://github.com/jtorreci/mmc-code-aster/tree/main/modulo_00_intro"><code>modulo_00_intro</code></a></p>
+  </div>
+</article>
+<article class="tarjeta">
+  <img src="img/p04_3_pandeo_modo1.jpg" alt="Pórtico metálico esbelto" loading="lazy">
+  <div class="cuerpo">
+    <p class="etiqueta">Práctica 1</p>
+    <h3>Pórtico metálico esbelto</h3>
+    <p>Pórtico plano de barras HEB 140 e IPE 240: cálculo lineal, pandeo de Euler y efecto P-Δ con imperfección según el Eurocódigo 3.</p>
+    <div class="grupos"><div class="grupo"><h4>Preproceso</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_04_portico_pandeo/scripts/portico_geom_smesh.py">portico_geom_smesh.py</a></li></ul></div><div class="grupo"><h4>Cálculo</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_04_portico_pandeo/scripts/portico_lineal.comm">portico_lineal.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_04_portico_pandeo/scripts/portico_nolineal.comm">portico_nolineal.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_04_portico_pandeo/scripts/portico_pandeo.comm">portico_pandeo.comm</a></li></ul></div><div class="grupo"><h4>Postproceso</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_04_portico_pandeo/scripts/postproceso_p04.py">postproceso_p04.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_04_portico_pandeo/scripts/test_postproceso_p04.py">test_postproceso_p04.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_04_portico_pandeo/resultados_reales">resultados_reales/ <small>(CSV)</small></a></li></ul></div></div>
+    <p class="carpeta">Carpeta: <a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_04_portico_pandeo"><code>practica_04_portico_pandeo</code></a></p>
+  </div>
+</article>
+<article class="tarjeta">
+  <img src="img/p01_2_plastico_zona_v1.jpg" alt="Placa con agujero" loading="lazy">
+  <div class="cuerpo">
+    <p class="etiqueta">Práctica 2</p>
+    <h3>Placa con agujero</h3>
+    <p>Tensión plana: concentración de tensiones de Kirsch y Peterson y plastificación de Von Mises con endurecimiento lineal.</p>
+    <div class="grupos"><div class="grupo"><h4>Preproceso</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_01_placa_agujero/scripts/rectangulo_agujero.py">rectangulo_agujero.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_01_placa_agujero/scripts/rectangulo_placa.py">rectangulo_placa.py</a></li></ul></div><div class="grupo"><h4>Cálculo</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_01_placa_agujero/scripts/lineal.comm">lineal.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_01_placa_agujero/scripts/plastico_vmis.comm">plastico_vmis.comm</a></li></ul></div><div class="grupo"><h4>Postproceso</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_01_placa_agujero/scripts/postproceso_p01.py">postproceso_p01.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_01_placa_agujero/scripts/test_postproceso_p01.py">test_postproceso_p01.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_01_placa_agujero/resultados_reales">resultados_reales/ <small>(CSV)</small></a></li></ul></div></div>
+    <p class="carpeta">Carpeta: <a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_01_placa_agujero"><code>practica_01_placa_agujero</code></a></p>
+  </div>
+</article>
+<article class="tarjeta">
+  <img src="img/p05_3_termoelastico_siyy.jpg" alt="Depósito cilíndrico" loading="lazy">
+  <div class="cuerpo">
+    <p class="etiqueta">Práctica 3</p>
+    <h3>Depósito cilíndrico</h3>
+    <p>Pared de un depósito en modelo axisimétrico: presión hidrostática, gradiente térmico a través del espesor y fluencia.</p>
+    <div class="grupos"><div class="grupo"><h4>Preproceso</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_05_deposito_axis_termico/scripts/deposito_geom_smesh.py">deposito_geom_smesh.py</a></li></ul></div><div class="grupo"><h4>Cálculo</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_05_deposito_axis_termico/scripts/deposito_fluencia.comm">deposito_fluencia.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_05_deposito_axis_termico/scripts/deposito_membrana.comm">deposito_membrana.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_05_deposito_axis_termico/scripts/deposito_termoelastico.comm">deposito_termoelastico.comm</a></li></ul></div><div class="grupo"><h4>Postproceso</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_05_deposito_axis_termico/scripts/postproceso_p05.py">postproceso_p05.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_05_deposito_axis_termico/scripts/test_postproceso_p05.py">test_postproceso_p05.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_05_deposito_axis_termico/resultados_reales">resultados_reales/ <small>(CSV)</small></a></li></ul></div></div>
+    <p class="carpeta">Carpeta: <a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_05_deposito_axis_termico"><code>practica_05_deposito_axis_termico</code></a></p>
+  </div>
+</article>
+<article class="tarjeta">
+  <img src="img/p06_3_mazars_dano_v1.jpg" alt="Viga de hormigón armado" loading="lazy">
+  <div class="cuerpo">
+    <p class="etiqueta">Práctica 4</p>
+    <h3>Viga de hormigón armado</h3>
+    <p>Flexión de una viga: modelo 1D, modelo 2D con la armadura embebida, efectos diferidos y daño de Mazars.</p>
+    <div class="grupos"><div class="grupo"><h4>Preproceso</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_06_viga_hormigon_armado/scripts/viga_ha_geom_smesh.py">viga_ha_geom_smesh.py</a></li></ul></div><div class="grupo"><h4>Cálculo</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_06_viga_hormigon_armado/scripts/viga_ha_1d_lineal.comm">viga_ha_1d_lineal.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_06_viga_hormigon_armado/scripts/viga_ha_2d_diferido.comm">viga_ha_2d_diferido.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_06_viga_hormigon_armado/scripts/viga_ha_2d_lineal.comm">viga_ha_2d_lineal.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_06_viga_hormigon_armado/scripts/viga_ha_2d_mazars.comm">viga_ha_2d_mazars.comm</a></li></ul></div><div class="grupo"><h4>Postproceso</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_06_viga_hormigon_armado/scripts/postproceso_p06.py">postproceso_p06.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_06_viga_hormigon_armado/scripts/test_postproceso_p06.py">test_postproceso_p06.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_06_viga_hormigon_armado/resultados_reales">resultados_reales/ <small>(CSV)</small></a></li></ul></div></div>
+    <p class="carpeta">Carpeta: <a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_06_viga_hormigon_armado"><code>practica_06_viga_hormigon_armado</code></a></p>
+  </div>
+</article>
+<article class="tarjeta">
+  <img src="img/p07_3_halo_plastico_v2.jpg" alt="Túnel excavado por fases" loading="lazy">
+  <div class="cuerpo">
+    <p class="etiqueta">Práctica 5</p>
+    <h3>Túnel excavado por fases</h3>
+    <p>Macizo de Mohr-Coulomb: solución de Kirsch, curva característica y sostenimiento colocado por fases.</p>
+    <div class="grupos"><div class="grupo"><h4>Preproceso</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_07_tunel_fases/scripts/tunel_geom_smesh.py">tunel_geom_smesh.py</a></li></ul></div><div class="grupo"><h4>Cálculo</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_07_tunel_fases/scripts/tunel_curva_caracteristica.comm">tunel_curva_caracteristica.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_07_tunel_fases/scripts/tunel_elastico.comm">tunel_elastico.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_07_tunel_fases/scripts/tunel_rev_inmediato.comm">tunel_rev_inmediato.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_07_tunel_fases/scripts/tunel_sostenimiento_fases.comm">tunel_sostenimiento_fases.comm</a></li></ul></div><div class="grupo"><h4>Postproceso</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_07_tunel_fases/scripts/postproceso_p07.py">postproceso_p07.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_07_tunel_fases/scripts/test_postproceso_p07.py">test_postproceso_p07.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_07_tunel_fases/resultados_reales">resultados_reales/ <small>(CSV)</small></a></li></ul></div></div>
+    <p class="carpeta">Carpeta: <a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_07_tunel_fases"><code>practica_07_tunel_fases</code></a></p>
+  </div>
+</article>
+<article class="tarjeta">
+  <img src="img/p08_3_contacto_apertura.jpg" alt="Presa de gravedad" loading="lazy">
+  <div class="cuerpo">
+    <p class="etiqueta">Práctica 6</p>
+    <h3>Presa de gravedad</h3>
+    <p>Presa sobre cimiento rocoso: base rígida, cimiento elástico y contacto unilateral en la junta con subpresión.</p>
+    <div class="grupos"><div class="grupo"><h4>Preproceso</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_08_presa_gravedad/scripts/presa_geom_smesh.py">presa_geom_smesh.py</a></li></ul></div><div class="grupo"><h4>Cálculo</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_08_presa_gravedad/scripts/presa_base_rigida.comm">presa_base_rigida.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_08_presa_gravedad/scripts/presa_cimiento_lineal.comm">presa_cimiento_lineal.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_08_presa_gravedad/scripts/presa_contacto_unilateral.comm">presa_contacto_unilateral.comm</a></li></ul></div><div class="grupo"><h4>Postproceso</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_08_presa_gravedad/scripts/postproceso_p08.py">postproceso_p08.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_08_presa_gravedad/scripts/test_postproceso_p08.py">test_postproceso_p08.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_08_presa_gravedad/resultados_reales">resultados_reales/ <small>(CSV)</small></a></li></ul></div></div>
+    <p class="carpeta">Carpeta: <a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_08_presa_gravedad"><code>practica_08_presa_gravedad</code></a></p>
+  </div>
+</article>
+<article class="tarjeta">
+  <img src="img/p03_3d_cuna_extraida.jpg" alt="Muro en ménsula, de 2D a 3D" loading="lazy">
+  <div class="cuerpo">
+    <p class="etiqueta">Práctica 7</p>
+    <h3>Muro en ménsula, de 2D a 3D</h3>
+    <p>Modelo 2D bimaterial, elástico y con Mohr-Coulomb no asociado, frente a Rankine y Coulomb; después, modelo 3D con relleno parabólico y extracción de la cuña de rotura.</p>
+    <div class="grupos"><div class="grupo"><h4>Preproceso</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_02_muro_mensula/scripts/muro_geom_smesh.py">muro_geom_smesh.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_03_muro_3d/scripts/muro_3d_geom_smesh.py">muro_3d_geom_smesh.py</a></li></ul></div><div class="grupo"><h4>Cálculo</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_02_muro_mensula/scripts/muro_lineal.comm">muro_lineal.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_02_muro_mensula/scripts/muro_mohr_coulomb.comm">muro_mohr_coulomb.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_03_muro_3d/scripts/muro_3d_lineal.comm">muro_3d_lineal.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_03_muro_3d/scripts/muro_3d_mohr_coulomb.comm">muro_3d_mohr_coulomb.comm</a></li></ul></div><div class="grupo"><h4>Postproceso</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_02_muro_mensula/scripts/postproceso_p02.py">postproceso_p02.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_02_muro_mensula/scripts/test_postproceso_p02.py">test_postproceso_p02.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_02_muro_mensula/resultados_reales">resultados_reales/ <small>(CSV)</small></a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_03_muro_3d/scripts/extraer_cuna_3d_paravis.py">extraer_cuna_3d_paravis.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_03_muro_3d/scripts/postproceso_p03_3d.py">postproceso_p03_3d.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_03_muro_3d/scripts/test_postproceso_p03_3d.py">test_postproceso_p03_3d.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_03_muro_3d/resultados_reales">resultados_reales/ <small>(CSV)</small></a></li></ul></div></div>
+    <p class="carpeta">Carpeta: <a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_02_muro_mensula"><code>practica_02_muro_mensula</code></a> · <a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_03_muro_3d"><code>practica_03_muro_3d</code></a></p>
+  </div>
+</article>
+<article class="tarjeta">
+  <img src="img/p09_3_capitel_mxx.jpg" alt="Losa de puente esviado" loading="lazy">
+  <div class="cuerpo">
+    <p class="etiqueta">Práctica 8</p>
+    <h3>Losa de puente esviado</h3>
+    <p>Placas DKT sobre pilares: singularidad de los apoyos puntuales, capiteles y apoyo unilateral.</p>
+    <div class="grupos"><div class="grupo"><h4>Preproceso</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_09_losa_puente_esviado/scripts/losa_geom_smesh.py">losa_geom_smesh.py</a></li></ul></div><div class="grupo"><h4>Cálculo</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_09_losa_puente_esviado/scripts/losa_capitel_elastico.comm">losa_capitel_elastico.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_09_losa_puente_esviado/scripts/losa_capitel_lineal.comm">losa_capitel_lineal.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_09_losa_puente_esviado/scripts/losa_puntual_fina.comm">losa_puntual_fina.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_09_losa_puente_esviado/scripts/losa_puntual_gruesa.comm">losa_puntual_gruesa.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_09_losa_puente_esviado/scripts/losa_unilateral.comm">losa_unilateral.comm</a></li></ul></div><div class="grupo"><h4>Postproceso</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_09_losa_puente_esviado/scripts/postproceso_p09.py">postproceso_p09.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_09_losa_puente_esviado/scripts/test_postproceso_p09.py">test_postproceso_p09.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_09_losa_puente_esviado/resultados_reales">resultados_reales/ <small>(CSV)</small></a></li></ul></div></div>
+    <p class="carpeta">Carpeta: <a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_09_losa_puente_esviado"><code>practica_09_losa_puente_esviado</code></a></p>
+  </div>
+</article>
+<article class="tarjeta">
+  <img src="img/p10_3_pandeo_con_rig_dz.jpg" alt="Viga armada de alma esbelta" loading="lazy">
+  <div class="cuerpo">
+    <p class="etiqueta">Práctica 9</p>
+    <h3>Viga armada de alma esbelta</h3>
+    <p>Abolladura del alma con y sin rigidizadores: pandeo lineal y cálculo no lineal con imperfección (GMNI).</p>
+    <div class="grupos"><div class="grupo"><h4>Preproceso</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_10_viga_armada_abolladura/scripts/viga_armada_geom_smesh.py">viga_armada_geom_smesh.py</a></li></ul></div><div class="grupo"><h4>Cálculo</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_10_viga_armada_abolladura/scripts/viga_armada_gmni.comm">viga_armada_gmni.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_10_viga_armada_abolladura/scripts/viga_armada_lineal.comm">viga_armada_lineal.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_10_viga_armada_abolladura/scripts/viga_armada_pandeo.comm">viga_armada_pandeo.comm</a></li></ul></div><div class="grupo"><h4>Postproceso</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_10_viga_armada_abolladura/scripts/postproceso_p10.py">postproceso_p10.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_10_viga_armada_abolladura/scripts/test_postproceso_p10.py">test_postproceso_p10.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_10_viga_armada_abolladura/resultados_reales">resultados_reales/ <small>(CSV)</small></a></li></ul></div></div>
+    <p class="carpeta">Carpeta: <a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_10_viga_armada_abolladura"><code>practica_10_viga_armada_abolladura</code></a></p>
+  </div>
+</article>
+<article class="tarjeta">
+  <img src="img/p11_4_tmd_modo_desdoblado.jpg" alt="Pasarela peatonal y TMD" loading="lazy">
+  <div class="cuerpo">
+    <p class="etiqueta">Práctica 10</p>
+    <h3>Pasarela peatonal y TMD</h3>
+    <p>Análisis modal, resonancia bajo el paso de peatones y amortiguador de masa sintonizada.</p>
+    <div class="grupos"><div class="grupo"><h4>Preproceso</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_11_pasarela_dinamica/scripts/pasarela_geom_smesh.py">pasarela_geom_smesh.py</a></li></ul></div><div class="grupo"><h4>Cálculo</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_11_pasarela_dinamica/scripts/pasarela_estatico.comm">pasarela_estatico.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_11_pasarela_dinamica/scripts/pasarela_modal_dinamico.comm">pasarela_modal_dinamico.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_11_pasarela_dinamica/scripts/pasarela_tmd.comm">pasarela_tmd.comm</a></li></ul></div><div class="grupo"><h4>Postproceso</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_11_pasarela_dinamica/scripts/postproceso_p11.py">postproceso_p11.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_11_pasarela_dinamica/scripts/test_postproceso_p11.py">test_postproceso_p11.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_11_pasarela_dinamica/resultados_reales">resultados_reales/ <small>(CSV)</small></a></li></ul></div></div>
+    <p class="carpeta">Carpeta: <a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_11_pasarela_dinamica"><code>practica_11_pasarela_dinamica</code></a></p>
+  </div>
+</article>
+<article class="tarjeta">
+  <img src="img/p12_3_contacto_despegue.jpg" alt="Placa de anclaje" loading="lazy">
+  <div class="cuerpo">
+    <p class="etiqueta">Práctica 11</p>
+    <h3>Placa de anclaje</h3>
+    <p>Placa sobre pedestal de hormigón en 3D: contacto unilateral, pernos y plastificación de la placa.</p>
+    <div class="grupos"><div class="grupo"><h4>Preproceso</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_12_placa_anclaje_3d/scripts/anclaje_geom_smesh.py">anclaje_geom_smesh.py</a></li></ul></div><div class="grupo"><h4>Cálculo</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_12_placa_anclaje_3d/scripts/anclaje_contacto_elastico.comm">anclaje_contacto_elastico.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_12_placa_anclaje_3d/scripts/anclaje_contacto_plastico.comm">anclaje_contacto_plastico.comm</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_12_placa_anclaje_3d/scripts/anclaje_monolitico.comm">anclaje_monolitico.comm</a></li></ul></div><div class="grupo"><h4>Postproceso</h4><ul><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_12_placa_anclaje_3d/scripts/postproceso_p12.py">postproceso_p12.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/blob/main/practica_12_placa_anclaje_3d/scripts/test_postproceso_p12.py">test_postproceso_p12.py</a></li><li><a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_12_placa_anclaje_3d/resultados_reales">resultados_reales/ <small>(CSV)</small></a></li></ul></div></div>
+    <p class="carpeta">Carpeta: <a href="https://github.com/jtorreci/mmc-code-aster/tree/main/practica_12_placa_anclaje_3d"><code>practica_12_placa_anclaje_3d</code></a></p>
+  </div>
+</article>
+</section></main>
+<footer>Material docente de Jesús Torrecilla Pinero · Salome-Meca 2023 y Code_Aster 16.5</footer>
+</body></html>
