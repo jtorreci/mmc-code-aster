@@ -15,6 +15,11 @@ Cobertura:
   sobre V2 y dilatancia V1.
 - Lectura e integración exacta de perfiles MACR_LIGN_COUPE en el trasdós
   (E_h, y_E, K_eq, K(y)) y bajo la zapata (R_v, excentricidad, q_max, V2).
+  El empuje se integra solo en el suelo: los puntos del corte x = 1.85 m con
+  y <= Y_TALON_SUP caen en el hormigón del talón y no cuentan.
+- Regresión sobre los CSV reales de resultados_reales/ (E_h solo suelo,
+  inicio de la plastificación en la fase geoestática, resultante bajo la
+  zapata desplazada hacia el talón).
 - Modo --demo con código de salida 0 y errores controlados con código 2 sin
   traceback.
 - Validación sintáctica (ast.parse) y de contenido de muro_lineal.comm y
@@ -31,6 +36,7 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent
 POSTPROCESO = SCRIPTS / "postproceso_p02.py"
+REALES = SCRIPTS.parent / "resultados_reales"
 FICHEROS_COMM = (
     SCRIPTS / "muro_lineal.comm",
     SCRIPTS / "muro_mohr_coulomb.comm",
@@ -95,31 +101,58 @@ class TestLecturaBloquesYPerfiles(unittest.TestCase):
             pla = pp.analizar_fichero_plastico(str(r_pla))
         casi_igual(self, lin.dx, pp.DEMO_DX_EL)
         casi_igual(self, pla.dx_final, pp.DEMO_DX_MC)
-        casi_igual(self, pla.instante_critico, 0.55)
-        self.assertEqual(pla.v2_max_geo, 0.0)
-        self.assertGreater(pla.v2_max_sob, 0.0)
+        casi_igual(self, pla.instante_critico, pp.REF_TCRIT)
+        casi_igual(self, pla.instante_critico, 0.10)
+        self.assertGreater(pla.v2_max_geo, 0.0)  # el peso propio ya plastifica
+        self.assertGreater(pla.v2_max_sob, pla.v2_max_geo)
         self.assertGreater(pla.v1_max_sob, 0.0)
 
-    def test_integracion_exacta_perfil_rankine_granular(self):
-        """Un perfil lineal exacto sigma_xx = -Ka*(gamma*z + q) reproduce E_a,gran."""
+    def test_integracion_exacta_perfil_rankine_solo_suelo(self):
+        """Rankine exacto en el suelo y valores de hormigón en el talón.
+
+        El corte x = 1.85 m atraviesa el talón (y <= 0.8 m): esos puntos
+        llevan tensiones de flexión del hormigón y no deben integrarse. Sobre
+        los puntos del suelo (y = 1.0 ... 6.0 m) el perfil lineal
+        sigma_xx = -Ka*(gamma*z + q) se integra exactamente.
+        """
         gam = pp.gamma_suelo()
         ka = pp.ka_rankine()
+        q = pp.Q_SUP
         lineas = ["COOR_Y,SIXX,SIYY,SIXY"]
         for i in range(31):
             y = pp.H_MURO * i / 30.0
             z = pp.H_MURO - y
-            sv = -(gam * z + pp.Q_SUP)
-            sh = ka * sv
+            sv = -(gam * z + q)
+            if y <= pp.Y_TALON_SUP + 1.0e-9:
+                sh, sv = 2.0e5, -4.0e5  # flexión del hormigón: no es empuje
+            else:
+                sh = ka * sv
             lineas.append(f"{y:.6f},{sh:.6e},{sv:.6e},0.0")
         with tempfile.TemporaryDirectory() as tmp:
             ruta = Path(tmp) / "rankine_exacto.csv"
             ruta.write_text("\n".join(lineas) + "\n", encoding="utf-8")
             res = pp.analizar_perfil_trasdos(pp.leer_perfil_trasdos(str(ruta)))
-        casi_igual(self, res.eh_comp_kn, 151.834, tol=1.0e-5)
-        casi_igual(self, res.eh_neto_kn, 151.834, tol=1.0e-5)
-        casi_igual(self, res.ye_m, 2.26345, tol=1.0e-3)
+        y1 = 1.0                      # primer punto en el suelo
+        h = pp.H_MURO - y1            # tramo integrado
+        e_tri = 0.5 * ka * gam * h ** 2
+        e_q = ka * q * h
+        eh = (e_tri + e_q) / 1.0e3
+        ye_tramo = (e_tri * h / 3.0 + e_q * h / 2.0) / (e_tri + e_q)
+        self.assertEqual(res.n_puntos, 26)
+        casi_igual(self, res.y_min, y1)
+        casi_igual(self, res.eh_comp_kn, eh, tol=1.0e-5)
+        casi_igual(self, res.eh_neto_kn, eh, tol=1.0e-5)
+        # y_E se mide desde la cara superior del talón (base del relleno)
+        casi_igual(self, res.ye_m, ye_tramo + (y1 - pp.Y_TALON_SUP), tol=1.0e-3)
         casi_igual(self, res.k_eq, ka, tol=1.0e-5)
         casi_igual(self, res.k_perfil_medio, ka, tol=1.0e-5)
+        self.assertEqual(res.altura_traccion_m, 0.0)
+
+    def test_cota_del_talon_sale_de_la_geometria(self):
+        """Y_TALON_SUP es el canto de la zapata (cara superior en y = e_z)."""
+        casi_igual(self, pp.E_ZAPATA, 0.8)
+        casi_igual(self, pp.Y_TALON_SUP, pp.E_ZAPATA)
+        casi_igual(self, pp.H_SUELO_TRASDOS, pp.H_MURO - pp.E_ZAPATA)
 
     def test_perfil_multibloque_trasdos_y_base(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -130,12 +163,12 @@ class TestLecturaBloquesYPerfiles(unittest.TestCase):
             r_ba.write_text(pp._csv_sintetico_base(True), encoding="utf-8")
             tr = pp.analizar_perfil_trasdos(pp.leer_perfil_trasdos(str(r_tr)))
             ba = pp.analizar_perfil_base(pp.leer_perfil_base(str(r_ba)))
-        self.assertEqual(tr.n_puntos, 31)
+        self.assertEqual(tr.n_puntos, 26)  # y = 1.0 ... 6.0 m (suelo)
         self.assertIsNotNone(tr.v2_max)
         self.assertGreater(tr.v2_max, 0.0)
         self.assertEqual(ba.n_puntos, 25)
         self.assertGreater(ba.rv_kn, 400.0)
-        self.assertLess(ba.excentricidad_m, 0.0)  # resultante desplazada hacia la puntera
+        self.assertGreater(ba.excentricidad_m, 0.0)  # resultante hacia el talón
         self.assertGreater(ba.v2_max, 0.0)
 
     def test_cli_con_tablas_y_perfiles(self):
@@ -182,6 +215,34 @@ class TestLecturaBloquesYPerfiles(unittest.TestCase):
             "Perfil de presiones bajo la zapata",
         ):
             self.assertIn(texto, proc.stdout)
+
+
+@unittest.skipUnless(REALES.is_dir(), "sin resultados_reales/")
+class TestResultadosReales(unittest.TestCase):
+    """Regresión sobre los CSV reales de Code_Aster 16.5."""
+
+    def test_empuje_trasdos_real_solo_suelo(self):
+        el = pp.analizar_perfil_trasdos(
+            pp.leer_perfil_trasdos(str(REALES / "perfil_trasdos_lineal.csv")))
+        mc = pp.analizar_perfil_trasdos(
+            pp.leer_perfil_trasdos(str(REALES / "perfil_trasdos_mc.csv")))
+        # Integrando desde y = 0 salían 204.6 y 97.9 kN/m (talón incluido)
+        self.assertAlmostEqual(el.eh_comp_kn, 102.6, delta=0.1)
+        self.assertAlmostEqual(mc.eh_comp_kn, 84.5, delta=0.1)
+        self.assertGreater(el.y_min, pp.Y_TALON_SUP)
+        self.assertGreater(mc.y_min, pp.Y_TALON_SUP)
+
+    def test_plastificacion_real_empieza_en_la_geoestatica(self):
+        pla = pp.analizar_fichero_plastico(
+            str(REALES / "resultados_muro_mohr_coulomb.csv"))
+        casi_igual(self, pla.instante_critico, pp.REF_TCRIT)
+        self.assertLessEqual(pla.instante_critico, pp.T_GEO)
+        self.assertGreater(pla.v2_max_geo, 0.0)
+
+    def test_resultante_real_bajo_la_zapata_hacia_el_talon(self):
+        ba = pp.analizar_perfil_base(
+            pp.leer_perfil_base(str(REALES / "perfil_base_lineal.csv")))
+        self.assertGreater(ba.excentricidad_m, 0.0)
 
 
 class TestDemoYErrores(unittest.TestCase):

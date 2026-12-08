@@ -133,6 +133,15 @@ X_MIN = -8.0        # m, dominio del terreno: x en [X_MIN, X_MAX]
 X_MAX = 16.0
 Y_CIM = -6.0        # m, profundidad de la cimentación (y en [Y_CIM, 0])
 H_MURO = 6.0        # m, altura del muro (coronación en y = H_MURO)
+E_ZAPATA = 0.8      # m, canto de la zapata, apoyada en la rasante: y en [0, E_ZAPATA]
+# Cara superior del talón: base del relleno que empuja contra el fuste. El
+# corte vertical del trasdós (x = 1.85 m, y en [0, H_MURO]) atraviesa el
+# hormigón del talón para y <= Y_TALON_SUP; esos puntos (y el de la propia
+# cara, cuya tensión nodal SIGM_NOEU promedia hormigón y suelo) no son
+# empuje de tierras y quedan fuera de la integral de E_h.
+Y_TALON_SUP = E_ZAPATA
+H_SUELO_TRASDOS = H_MURO - Y_TALON_SUP  # m, altura de suelo contra el fuste (5.2 m)
+TOL_COTA = 1.0e-6   # m, tolerancia para decidir si un punto cae en el talón
 
 UMBRAL_V2 = 1.0e-8    # umbral de detección del inicio de plastificación (V2)
 T_GEO = 0.5           # fin de la fase geoestática en la rampa (S10)
@@ -158,20 +167,30 @@ REF_SHA_BASE = 26.62416     # kPa, presión activa cohesiva en y = 0 (z = H)
 REF_EA_COH_COMP = 57.04537  # kN/m, Rankine cohesivo solo compresión
 REF_YE_COH = 1.42841        # m, centro de empujes cohesivo (H - z0)/3
 REF_EA_COH_NET = 47.91095   # kN/m, Rankine cohesivo neto (incl. tracción)
-REF_TCRIT = 0.55            # primer instante con V2 > umbral (instante 12/21)
-REF_DIF_DX = 44.4444        # %, (2.6e-2 - 1.8e-2)/1.8e-2 * 100
+# Primer instante con V2 > umbral: t = 0.10 (instante 3/21). En los
+# resultados reales la plastificación empieza ya en la fase geoestática: el
+# peso propio se aplica sobre un dominio que contiene el muro y la
+# excavación, y el relleno, que asienta respecto al muro, se apoya en él por
+# cortante en el trasdós y carga el borde de la puntera.
+REF_TCRIT = 0.10
+REF_DIF_DX = -90.5556       # %, (1.7e-4 - 1.8e-3)/1.8e-3 * 100
 
 # Datos sintéticos del modo --demo (coherentes con las magnitudes de la
 # práctica; se documenta en la salida que son sintéticos, no numéricos).
-DEMO_DX_EL = 1.8e-2   # m, DX de coronación en la etapa elástica
-DEMO_DX_MC = 2.6e-2   # m, DX final de coronación con Mohr-Coulomb
-DEMO_DY_EL = -3.5e-3  # m, asentamiento vertical de la coronación (elástico)
+# DX > 0: la coronación se desplaza hacia el relleno (+x) en los dos
+# cálculos reales. Con Mohr-Coulomb sube durante el peso propio y baja
+# durante la sobrecarga, que empuja el fuste hacia la puntera.
+DEMO_DX_EL = 1.8e-3   # m, DX de coronación en la etapa elástica
+DEMO_DX_GEO = 1.15e-3  # m, DX de coronación con Mohr-Coulomb al final del peso propio
+DEMO_DX_MC = 1.7e-4   # m, DX final de coronación con Mohr-Coulomb
+DEMO_DY_EL = -1.3e-2  # m, asentamiento vertical de la coronación (elástico)
 DEMO_SIXX_MAX = 6.0e3     # Pa, tracción horizontal menor (tampoco física)
 DEMO_SIXX_MIN = -5.0e4    # Pa, compresión horizontal extrema
 DEMO_SIYY_MAX = 1.2e4     # Pa, tracción vertical no física (A2), < c/tan(phi)
 DEMO_SIYY_MIN = -4.5e4    # Pa, compresión vertical extrema
 DEMO_VMIS_EL = 1.5e6      # Pa, Von Mises máximo (elástico)
-DEMO_V2_PENDIENTE = 6.0e-3  # pendiente de V2 (plastificación) en la sobrecarga
+DEMO_V2_PENDIENTE = 6.0e-3  # pendiente de V2 (plastificación) a lo largo de la rampa
+DEMO_T_ELASTICO = 0.05      # último instante sin plastificación (V2 > 0 desde t = 0.10)
 # Razón dilatancia del flujo no asociado: la velocidad de deformación
 # plástica volumétrica es sin(psi) veces la desviadora, de modo que V1
 # arranca con V2 en t_crit y crece coherente con ella (psi = 10°).
@@ -333,7 +352,10 @@ def _integrar_trapecios(xs: Sequence[float], ys: Sequence[float]) -> float:
 # ----------------------------------------------------------------------------
 @dataclass
 class PuntoTrasdos:
-    """Un punto del corte vertical en el trasdós (x = 1.85 m, y en [0, H])."""
+    """Un punto del corte vertical en el trasdós (x = 1.85 m, y en [0, H]).
+
+    Los puntos con y <= Y_TALON_SUP caen en el hormigón del talón.
+    """
 
     y: float
     sixx: float
@@ -360,8 +382,8 @@ class ResultPerfilTrasdos:
     y_max: float
     eh_neto_kn: float             # kN/m, int (-SIXX) dy
     eh_comp_kn: float             # kN/m, int max(0, -SIXX) dy (solo compresión)
-    ye_m: float                   # m, centro de empujes medido desde y_min
-    ye_rel: float                 # y_E / H
+    ye_m: float                   # m, centro de empujes medido desde la cara del talón
+    ye_rel: float                 # y_E / H_SUELO_TRASDOS
     k_eq: float                   # E_h,comp / E_vertical
     k_perfil_medio: Optional[float]  # media de K(y) = SIXX / SIYY en zona comprimida
     k_perfil_min: Optional[float]
@@ -524,9 +546,27 @@ def leer_perfil_base(ruta: str) -> PerfilBase:
     return PerfilBase(origen=str(ruta), puntos=puntos)
 
 
-def analizar_perfil_trasdos(perfil: PerfilTrasdos) -> ResultPerfilTrasdos:
-    """Integra E_h = int (-SIXX) dy, y_E, K_eq y perfil K(y) = SIXX/SIYY."""
-    pts = sorted(perfil.puntos, key=lambda p: p.y)
+def analizar_perfil_trasdos(
+    perfil: PerfilTrasdos, y_base: float = Y_TALON_SUP
+) -> ResultPerfilTrasdos:
+    """Integra E_h = int (-SIXX) dy, y_E, K_eq y perfil K(y) = SIXX/SIYY.
+
+    Solo cuentan los puntos del suelo, y > y_base (por defecto la cara
+    superior del talón, Y_TALON_SUP = 0.8 m): por debajo, el corte
+    x = 1.85 m atraviesa el hormigón del talón y SIXX es la tensión de
+    flexión de la zapata, no el empuje del relleno. El centro de empujes
+    y_E se mide desde y_base (base del relleno que empuja contra el fuste)
+    y K_eq = E_h / int (gamma*z + q) dy sobre el tramo integrado, con z
+    medida desde el punto más alto del corte (coronación del relleno).
+    """
+    pts = sorted(
+        (p for p in perfil.puntos if p.y > y_base + TOL_COTA), key=lambda p: p.y
+    )
+    if len(pts) < 2:
+        raise TablaError(
+            f"el perfil de trasdós {perfil.origen} tiene menos de dos puntos "
+            f"en el suelo (y > {y_base:.2f} m)"
+        )
     ys = [p.y for p in pts]
     h_seg = ys[-1] - ys[0]
     p_net = [-p.sixx for p in pts]
@@ -534,7 +574,7 @@ def analizar_perfil_trasdos(perfil: PerfilTrasdos) -> ResultPerfilTrasdos:
 
     eh_net_n = _integrar_trapecios(ys, p_net)
     eh_comp_n = _integrar_trapecios(ys, p_comp)
-    mom_comp = _integrar_trapecios(ys, [(y - ys[0]) * pc for y, pc in zip(ys, p_comp)])
+    mom_comp = _integrar_trapecios(ys, [(y - y_base) * pc for y, pc in zip(ys, p_comp)])
     ye = mom_comp / eh_comp_n if eh_comp_n > TOL_ABS_CERO else 0.0
 
     ref = referencias_empujes_clasicos(h_seg if h_seg > 0.0 else H_MURO)
@@ -577,7 +617,7 @@ def analizar_perfil_trasdos(perfil: PerfilTrasdos) -> ResultPerfilTrasdos:
         eh_neto_kn=eh_net_n / 1.0e3,
         eh_comp_kn=eh_comp_n / 1.0e3,
         ye_m=ye,
-        ye_rel=ye / h_seg if h_seg > 0.0 else 0.0,
+        ye_rel=ye / (ys[-1] - y_base) if ys[-1] > y_base else 0.0,
         k_eq=k_eq,
         k_perfil_medio=k_medio,
         k_perfil_min=k_min,
@@ -1711,6 +1751,45 @@ def _bloque_empujes_clasicos(
             ref.k0,
         )
     )
+    if perfil_tr_el is not None or perfil_tr_mc is not None:
+        ref_s = referencias_empujes_clasicos(H_SUELO_TRASDOS)
+        lineas.append("")
+        lineas.append(
+            "    El corte x = 1.85 m mide el empuje sobre el fuste: solo cuenta el suelo,"
+        )
+        lineas.append(
+            f"    y > {Y_TALON_SUP:.1f} m (por debajo atraviesa el talón). Referencias sobre la"
+        )
+        lineas.append(
+            f"    altura de suelo contra el fuste, h = {H_SUELO_TRASDOS:.1f} m "
+            "(y_E desde la cara del talón):"
+        )
+        lineas.append(
+            fmt_f.format(
+                "Rankine activo cohesivo (comp.)",
+                ref_s.ea_coh_comp_kn,
+                f"{ref_s.ye_coh_m:.3f}",
+                ref_s.ea_coh_comp_kn / ref_s.e_vertical_kn,
+            )
+        )
+        lineas.append(
+            fmt_f.format(
+                "Rankine activo granular (c = 0)",
+                ref_s.ea_gran_kn,
+                f"{ref_s.ye_gran_m:.3f}",
+                ref_s.ka,
+            )
+        )
+        lineas.append(
+            fmt_f.format(
+                "Elástico confinado (K_el)", ref_s.e_el_kn, f"{ref_s.ye_gran_m:.3f}", ref_s.k_el
+            )
+        )
+        lineas.append(
+            fmt_f.format(
+                "Reposo Jaky (K0 = 1 - sin phi)", ref_s.e_0_kn, f"{ref_s.ye_gran_m:.3f}", ref_s.k0
+            )
+        )
     if perfil_tr_el is not None:
         lineas.append(
             fmt_f.format(
@@ -1745,8 +1824,9 @@ def _bloque_empujes_clasicos(
             )
             lineas.append(
                 f"    {nombre}: E_h,comp = {perf.eh_comp_kn:.2f} kN/m "
-                f"(E_h,neto = {perf.eh_neto_kn:.2f} kN/m), "
-                f"y_E = {perf.ye_m:.3f} m ({perf.ye_rel:.3f} H), {k_str}"
+                f"(E_h,neto = {perf.eh_neto_kn:.2f} kN/m; {perf.n_puntos} puntos en "
+                f"y = {perf.y_min:.2f}-{perf.y_max:.2f} m), "
+                f"y_E = {perf.ye_m:.3f} m ({perf.ye_rel:.3f} h), {k_str}"
             )
             if perf.k_muestras:
                 muestras_txt = ", ".join(
@@ -1759,14 +1839,16 @@ def _bloque_empujes_clasicos(
                     f"tramo en tracción = {perf.altura_traccion_m:.2f} m"
                 )
         lineas.append(
-            "    Interpretación física: las desviaciones frente a Rankine activo "
-            "se explican por (i) la cohesión c = 15 kPa, que reduce el empuje "
-            "en la zona superior, (ii) la rigidez del fuste y del talón, que "
-            "limita el desplazamiento e impide alcanzar la plastificación plena "
-            "de Rankine (K_eq intermedio entre Ka y K_el/K0), y (iii) la "
-            "plastificación progresiva en Mohr-Coulomb, que redistribuye las "
-            "tensiones hacia el pie del fuste y eleva el giro del muro (siempre "
-            "muy por debajo del límite pasivo Kp = 3.00)."
+            "    Interpretación física: K(y) = SIXX/SIYY no es comparable con Ka: a "
+            "5 cm del hormigón, SIYY nodal (SIGM_NOEU promedia los elementos de "
+            "hormigón y de suelo que comparten nodo, y SIYY no es continua a "
+            "través de una interfaz vertical) vale varias veces gamma*z + q. Las "
+            "desviaciones de E_h frente a Rankine se explican por (i) la "
+            "cohesión c = 15 kPa, que reduce el empuje en la zona superior, (ii) "
+            "el relleno, que asienta más que el muro y se apoya en el trasdós por "
+            "cortante, y (iii) en Mohr-Coulomb, la plastificación que limita la "
+            "tracción al vértice del cono (siempre muy por debajo del límite "
+            "pasivo Kp = 3.00)."
         )
     if perfil_ba_el is not None or perfil_ba_mc is not None:
         lineas.append("")
@@ -1898,17 +1980,19 @@ def _csv_sintetico_plastico(n: int = DEMO_N_INSTANTES) -> str:
     (n instantes -> 2n filas por INTITULE: vmis_max, v1_max, v2_max y
     v3_max) y, al final, el bloque ancho de EXTRACTION de coronacion
     (una fila por instante, con INST y las columnas ABSC_CURV/COOR_*).
-    V2 (plastificación acumulada) es nula en la geoestática y crece en
-    la sobrecarga con primer valor positivo en el instante 12
-    (t = 11/20 = 0.55); V1 (dilatancia) arranca con V2 y crece a razón
-    sin(psi) de V2 (flujo no asociado); V3 pasa de 0 a 1 en el mismo
-    instante; las filas MIN traen el mínimo por instante (0 en V1/V2/V3,
-    vmis*0.2 en VMIS). Datos sintéticos, no numéricos.
+    Como en el cálculo real, V2 (plastificación acumulada) aparece ya en la
+    fase geoestática, con primer valor positivo en el instante 3
+    (t = 2/20 = 0.10), y sigue creciendo en la sobrecarga; V1 (dilatancia)
+    arranca con V2 y crece a razón sin(psi) de V2 (flujo no asociado); V3
+    pasa de 0 a 1 en el mismo instante; las filas MIN traen el mínimo por
+    instante (0 en V1/V2/V3, vmis*0.2 en VMIS). DX de coronación es positivo
+    (hacia el relleno): sube con el peso propio y baja con la sobrecarga.
+    Datos sintéticos, no numéricos.
     """
     lineas = ["INTITULE,NUME_ORDRE,EXTREMA,VALE"]
     for k in range(1, n + 1):
         t = (k - 1.0) / (n - 1.0)
-        plastificada = max(0.0, t - T_GEO)
+        plastificada = max(0.0, t - DEMO_T_ELASTICO)
         v2 = plastificada * DEMO_V2_PENDIENTE
         v1 = plastificada * DEMO_V1_PENDIENTE
         v3 = 1.0 if plastificada > 0.0 else 0.0
@@ -1928,12 +2012,12 @@ def _csv_sintetico_plastico(n: int = DEMO_N_INSTANTES) -> str:
     for k in range(1, n + 1):
         t = (k - 1.0) / (n - 1.0)
         if t <= T_GEO:
-            dx = DEMO_DX_EL * 0.6 * (t / T_GEO)
+            dx = DEMO_DX_GEO * (t / T_GEO)
+            dy = DEMO_DY_EL * 0.92 * (t / T_GEO)
         else:
-            dx = DEMO_DX_EL * 0.6 + (DEMO_DX_MC - DEMO_DX_EL * 0.6) * (
-                (t - T_GEO) / (1.0 - T_GEO)
-            )
-        dy = DEMO_DY_EL * (1.0 + 0.5 * t)
+            frac = (t - T_GEO) / (1.0 - T_GEO)
+            dx = DEMO_DX_GEO + (DEMO_DX_MC - DEMO_DX_GEO) * frac
+            dy = DEMO_DY_EL * (0.92 + 0.10 * frac)
         lineas.append(
             f"coronacion,N1,DEPL,DEPL,{k},{t:.5f},0.0,1.2,6.0,0.0,"
             f"{dx:.6e},{dy:.6e}"
@@ -1942,7 +2026,12 @@ def _csv_sintetico_plastico(n: int = DEMO_N_INSTANTES) -> str:
 
 
 def _csv_sintetico_trasdos(es_mc: bool, n_puntos: int = 31) -> str:
-    """Perfil sintético del trasdós (x = 1.85 m, y en [0, 6] m, multibloque)."""
+    """Perfil sintético del trasdós (x = 1.85 m, y en [0, 6] m, multibloque).
+
+    Como en el corte real, los puntos con y <= Y_TALON_SUP caen en el
+    hormigón del talón: llevan tensiones de flexión de la zapata (aquí una
+    tracción horizontal de 150 kPa) que el análisis debe descartar.
+    """
     gam = gamma_suelo()
     kel = k_elastico()
     ka = ka_rankine()
@@ -1953,7 +2042,10 @@ def _csv_sintetico_trasdos(es_mc: bool, n_puntos: int = 31) -> str:
     for y in ys:
         z = H_MURO - y  # profundidad desde la coronación del relleno
         sigma_v = -(gam * z + Q_SUP)
-        if not es_mc:
+        en_talon = y <= Y_TALON_SUP + TOL_COTA
+        if en_talon:
+            sigma_h = 1.5e5  # flexión del hormigón del talón: no es empuje
+        elif not es_mc:
             # Elástico lineal: relación lateral cercana a K_el con ligero
             # alivio por flexión del fuste en coronación
             k_loc = kel * (0.88 + 0.10 * (z / H_MURO))
@@ -1969,7 +2061,7 @@ def _csv_sintetico_trasdos(es_mc: bool, n_puntos: int = 31) -> str:
             f"{sigma_h:.6e},{sigma_v:.6e},{tau:.6e}"
         )
         if es_mc:
-            v2 = 2.4e-3 * max(0.0, 1.0 - abs(y - 2.0) / 3.0)
+            v2 = 0.0 if en_talon else 2.4e-3 * max(0.0, 1.0 - abs(y - 2.0) / 3.0)
             v1 = math.sin(math.radians(PSI)) * v2
             v3 = 1.0 if v2 > 1.0e-5 else 0.0
             v_rows.append((y, v1, v2, v3))
@@ -1992,9 +2084,12 @@ def _csv_sintetico_base(es_mc: bool, n_puntos: int = 25) -> str:
     v2_rows: List[Tuple[float, float]] = []
     for x in xs:
         xi = x / b_zap  # 0 en puntera, 1 en talón
-        q_pres = (165.0e3 - 105.0e3 * xi) if not es_mc else (148.0e3 - 85.0e3 * xi)
+        # Como en el cálculo real: presión casi uniforme con el máximo hacia
+        # el talón (resultante excéntrica hacia el relleno) y cortante
+        # máximo bajo la puntera.
+        q_pres = (107.0e3 + 21.0e3 * xi) if not es_mc else (114.0e3 + 14.0e3 * xi)
         siyy = -q_pres
-        sixy = -0.18 * q_pres
+        sixy = -(9.0e3 + 32.0e3 * (1.0 - xi) ** 2)
         lineas.append(
             f"perfil_base_{et}_sigm,{x:.6f},{x:.6f},-0.850000,{siyy:.6e},{sixy:.6e}"
         )
@@ -2065,10 +2160,10 @@ def autochequeo(
                 f"{referencia:.6e} (desvío relativo {desvio:.2e} > "
                 f"{TOL_REL_AUTO:.0e})"
             )
-    if plastico.v2_max_geo > TOL_ABS_CERO:
+    if plastico.v2_max_geo <= TOL_ABS_CERO:
         problemas.append(
-            f"reparto de fases: V2_max en geoestática = "
-            f"{plastico.v2_max_geo:.6e} (debería ser nula)"
+            "reparto de fases: V2_max en geoestática nula (el peso propio "
+            "ya plastifica: debería ser positiva)"
         )
     if plastico.v2_max_sob <= TOL_ABS_CERO:
         problemas.append(
@@ -2083,11 +2178,10 @@ def autochequeo(
     elif plastico.v1_max_geo is None or plastico.v1_max_sob is None:
         problemas.append("dilatancia: no se ha podido repartir V1 por fases")
     else:
-        if plastico.v1_max_geo > TOL_ABS_CERO:
+        if plastico.v1_max_geo <= TOL_ABS_CERO:
             problemas.append(
-                "dilatancia: V1_max en geoestática = "
-                f"{plastico.v1_max_geo:.6e} (debería activar junto a V2, "
-                "tras t_crit)"
+                "dilatancia: V1_max en geoestática nula (debería activar "
+                "junto a V2, tras t_crit)"
             )
         if plastico.v1_max_sob <= TOL_ABS_CERO:
             problemas.append(
@@ -2095,10 +2189,12 @@ def autochequeo(
                 f"ANGDIL = {PSI:.1f}° > 0)"
             )
     if perfil_tr_el is not None and perfil_tr_mc is not None:
-        if not (ref.ea_coh_comp_kn < perfil_tr_mc.eh_comp_kn < perfil_tr_el.eh_comp_kn < ref.e_0_kn):
+        ref_s = referencias_empujes_clasicos(H_SUELO_TRASDOS)
+        if not (ref_s.ea_coh_comp_kn < perfil_tr_mc.eh_comp_kn
+                < perfil_tr_el.eh_comp_kn < ref_s.e_0_kn):
             problemas.append(
                 "jerarquía de empujes sintéticos inconsistente: se espera "
-                "E_a,coh < E_h,MC < E_h,el < E_0"
+                "E_a,coh < E_h,MC < E_h,el < E_0 (h = altura de suelo del fuste)"
             )
     return problemas
 
@@ -2158,9 +2254,9 @@ def modo_demo() -> int:
         f"{TOL_REL_AUTO:.0e}): 19/19 magnitudes clásicas y de referencia "
         "reproducidas; reparto de fases verificado sobre V2"
         + (
-            f" (V2 nula en geoestática y dominante en sobrecarga; primer "
-            f"V2 > umbral en t = {t_crit:.5f}; V1 dilatancia positiva tras "
-            "t_crit; jerarquía de empujes verificada)."
+            f" (V2 positiva ya en la geoestática y mayor al final de la "
+            f"sobrecarga; primer V2 > umbral en t = {t_crit:.5f}; V1 "
+            "dilatancia positiva tras t_crit; jerarquía de empujes verificada)."
             if t_crit is not None
             else "."
         )

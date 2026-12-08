@@ -26,7 +26,9 @@ Cobertura:
 - (i) perfil en el ligamento neto (x = 0.5 m, y en [0.08, 0.20] m): lectura
       multibloque y de tabla única, equilibrio integral ~24.00 MN/m en elástico
       y plástico, redistribución de tensiones, fracción de ligamento
-      plastificado (V1 > 1e-6), amplificación de eps_xx en y = R y de DX.
+      plastificado (V1 > 1e-6), amplificación de eps_xx en y = R y de DX;
+- (j) formato real de Code_Aster 16.5: NUME_ORDRE desde 0, columna INST y
+      cuatro filas EXTREMA por instante (84 por INTITULE); t_crit_num = 0.65.
 """
 
 import ast
@@ -396,6 +398,82 @@ class TestDefectoD2Extrema(unittest.TestCase):
         self.assertEqual(resultado.n_orden_instantes, N_INSTANTES)
         self.assertEqual(resultado.n_instantes, N_INSTANTES)
         casi_igual(self, resultado.instante_critico, T_CRIT_NUM)
+
+
+CABECERA_TIDY_REAL = "INTITULE,RESU,NOM_CHAM,NUME_ORDRE,INST,EXTREMA,NOEUD,CMP,VALE"
+CABECERA_TIDY_ORDEN_SIN_INST = "INTITULE,RESU,NOM_CHAM,NUME_ORDRE,EXTREMA,NOEUD,CMP,VALE"
+EXTREMA_REAL = ("MAX", "MIN", "MAXI_ABS", "MINI_ABS")
+CSV_PLASTICO_REAL = SCRIPTS.parent / "resultados_reales" / "resultados_plastico.csv"
+
+
+def csv_tidy_formato_real(directorio, con_inst=True, nombre="real_inst.csv"):
+    """Tabla con el formato de Code_Aster 16.5: NUME_ORDRE desde 0, INST y
+    cuatro filas EXTREMA por instante. V1 aparece por primera vez en el
+    orden 13 (INST = 0.65), como en resultados_reales/resultados_plastico.csv."""
+    cabecera = CABECERA_TIDY_REAL if con_inst else CABECERA_TIDY_ORDEN_SIN_INST
+    lineas = []
+    for intitule, nom_cham, cmp in (
+        ("vmis_max", "SIEQ_NOEU", "VMIS"),
+        ("v1_max", "VARI_NOEU", "V1"),
+    ):
+        lineas.append(cabecera)
+        for orden in range(N_INSTANTES):
+            inst = orden * 0.05
+            if cmp == "V1":
+                valor = 0.0 if orden < 13 else 1.2e-4 * (orden - 12)
+            else:
+                valor = min(inst * 3.9e8, pp.SY)
+            col_inst = f"{inst:.5E}," if con_inst else ""
+            for extrema in EXTREMA_REAL:
+                lineas.append(
+                    f"{intitule},0000000a,{nom_cham},{orden},{col_inst}"
+                    f"{extrema},N1,{cmp},{valor:.5E}"
+                )
+    ruta = directorio / nombre
+    escribe_csv(ruta, lineas)
+    return ruta
+
+
+class TestFormatoRealInstYOrdenDesdeCero(unittest.TestCase):
+    """(j) CSV real: NUME_ORDRE empieza en 0, hay columna INST y cuatro filas
+    EXTREMA por instante; el primer V1 > 0 ocurre en t = 0.65 (orden 13)."""
+
+    def test_con_columna_inst_usa_inst(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = csv_tidy_formato_real(Path(tmp))
+            resultado = pp.analizar_fichero_plastico(str(ruta))
+        casi_igual(self, resultado.instante_critico, 0.65)
+        self.assertEqual(resultado.numero_orden_critico, 13.0)
+        self.assertEqual(resultado.n_orden_instantes, N_INSTANTES)
+        self.assertEqual(resultado.filas_serie, 4 * N_INSTANTES)
+
+    def test_solo_nume_orden_desde_cero(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = csv_tidy_formato_real(Path(tmp), con_inst=False)
+            resultado = pp.analizar_fichero_plastico(str(ruta))
+        casi_igual(self, resultado.instante_critico, 0.65)
+        self.assertEqual(resultado.numero_orden_critico, 13.0)
+
+    def test_informe_formato_real(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = csv_tidy_formato_real(Path(tmp))
+            proc = subprocess.run(
+                [sys.executable, str(POSTPROCESO), "--plastico", str(ruta)],
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+        self.assertEqual(proc.returncode, 0)
+        self.assertNotIn("Traceback", proc.stderr)
+        for fragmento in ("0.65000", "NUME_ORDRE = 13", "84 filas", "4 por instante"):
+            self.assertIn(fragmento, proc.stdout)
+        self.assertNotIn("0.60000", proc.stdout)
+
+    @unittest.skipUnless(CSV_PLASTICO_REAL.is_file(), "sin resultados_reales")
+    def test_csv_real_de_la_practica(self):
+        resultado = pp.analizar_fichero_plastico(str(CSV_PLASTICO_REAL))
+        casi_igual(self, resultado.instante_critico, 0.65)
+        self.assertEqual(resultado.numero_orden_critico, 13.0)
 
 
 class TestPerfilLigamentoNeto(unittest.TestCase):

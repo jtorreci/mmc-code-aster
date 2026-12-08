@@ -29,9 +29,12 @@ Lectura de tablas (contrato A1):
 - Tablas globales de extremos (resultados_lineal.csv / resultados_plastico.csv):
   se detectan automáticamente los formatos ancho y tidy (INTITULE/VALE) de
   IMPR_TABLE(FORMAT='TABLEAU', SEPARATEUR=','). En tablas tidy de
-  OPERATION='EXTREMA' (par MAX/MIN por instante), N se deriva de los
-  NUME_ORDRE distintos (nunca del conteo de filas) y se convierte a la rampa
-  t = (NUME_ORDRE - 1)/(N - 1). Si aparece dx_carga, se extrae el
+  OPERATION='EXTREMA' (Code_Aster 16.5 escribe cuatro filas por instante:
+  MAX, MIN, MAXI_ABS y MINI_ABS), N se deriva de los NUME_ORDRE distintos
+  (nunca del conteo de filas). Si la tabla trae columna INST, t se lee en
+  ella; si solo trae NUME_ORDRE, t = (NUME_ORDRE - NUME_ORDRE_0)/(N - 1),
+  con NUME_ORDRE_0 el primer orden (0 en las tablas reales, porque el
+  estado inicial también se archiva). Si aparece dx_carga, se extrae el
   desplazamiento horizontal del borde cargado (MAX, MIN y valor medio).
 - Tablas de perfil en el ligamento neto (perfil_ligamento_lineal.csv /
   perfil_ligamento_plastico.csv): se aceptan tanto la exportación multibloque
@@ -264,6 +267,7 @@ class RegistroTidy:
     instante: Optional[float]
     vale: float
     extrema: Optional[str] = None
+    orden: Optional[float] = None
 
 
 @dataclass
@@ -331,24 +335,36 @@ def leer_tabla_tidy(ruta: str) -> TablaTidy:
                     i for i, c in enumerate(mayusculas) if "INTITULE" in c
                 )
                 i_vale = next(i for i, c in enumerate(mayusculas) if "VALE" in c)
-                col_inst = next(
-                    (c for c in mayusculas if "NUME_ORDRE" in c or "INST" in c),
+                # Code_Aster 16.5 escribe NUME_ORDRE (desde 0) e INST; si hay
+                # INST se toma como instante de la rampa y NUME_ORDRE se guarda
+                # aparte para el informe.
+                i_orden = next(
+                    (i for i, c in enumerate(mayusculas) if "NUME_ORDRE" in c),
                     None,
+                )
+                i_inst = next(
+                    (
+                        i
+                        for i, c in enumerate(mayusculas)
+                        if "INST" in c and "NUME_ORDRE" not in c
+                    ),
+                    None,
+                )
+                i_instante = i_inst if i_inst is not None else i_orden
+                col_inst = (
+                    mayusculas[i_instante] if i_instante is not None else None
                 )
                 if columna_instante is None:
                     columna_instante = col_inst
-                i_instante = (
-                    mayusculas.index(col_inst) if col_inst is not None else None
-                )
                 i_extrema = next(
                     (i for i, c in enumerate(mayusculas) if "EXTREMA" in c),
                     None,
                 )
-                indices = (i_intitule, i_vale, i_instante, i_extrema)
+                indices = (i_intitule, i_vale, i_instante, i_extrema, i_orden)
                 continue
             if indices is None:
                 continue
-            i_intitule, i_vale, i_instante, i_extrema = indices
+            i_intitule, i_vale, i_instante, i_extrema, i_orden = indices
             if len(campos) <= max(i_intitule, i_vale):
                 descartadas += 1
                 continue
@@ -374,9 +390,19 @@ def leer_tabla_tidy(ruta: str) -> TablaTidy:
             extrema: Optional[str] = None
             if i_extrema is not None and len(campos) > i_extrema:
                 extrema = campos[i_extrema].strip().upper() or None
+            orden: Optional[float] = None
+            if i_orden is not None and len(campos) > i_orden:
+                try:
+                    orden = float(campos[i_orden])
+                except ValueError:
+                    orden = None
             registros.append(
                 RegistroTidy(
-                    intitule=intitule, instante=instante, vale=vale, extrema=extrema
+                    intitule=intitule,
+                    instante=instante,
+                    vale=vale,
+                    extrema=extrema,
+                    orden=orden,
                 )
             )
     if indices is None:
@@ -674,16 +700,25 @@ class ResultPlastico:
     n_orden_instantes: Optional[int] = None
     filas_serie: Optional[int] = None
     serie_extrema: bool = False
+    orden_inicial: Optional[float] = None
+    t_desde_inst: bool = False
+    extremas: Tuple[str, ...] = ()
     dx_carga_max: Optional[float] = None
     dx_carga_min: Optional[float] = None
     dx_carga_medio: Optional[float] = None
 
 
-def _orden_a_t(orden: float, n_instantes: int) -> Optional[float]:
-    """Convierte un NUME_ORDRE en instante adimensional de la rampa (A2)."""
+def _orden_a_t(
+    orden: float, n_instantes: int, orden_inicial: float = 1.0
+) -> Optional[float]:
+    """Convierte un NUME_ORDRE en instante adimensional de la rampa (A2).
+
+    t = (NUME_ORDRE - NUME_ORDRE_0)/(N - 1), con NUME_ORDRE_0 el primer orden
+    de la tabla (0 en Code_Aster 16.5, que archiva el estado inicial).
+    """
     if n_instantes < 2:
         return None
-    return (orden - 1.0) / (n_instantes - 1.0)
+    return (orden - orden_inicial) / (n_instantes - 1.0)
 
 
 def _resumen_dx_tidy(
@@ -748,12 +783,14 @@ def analizar_plastico(tabla: Tabla) -> ResultPlastico:
     instante_critico: Optional[float] = None
     numero_orden_critico: Optional[float] = None
     n_orden_instantes: Optional[int] = None
+    orden_inicial: Optional[float] = None
     if fila_critica is not None:
         valor = fila_critica[i_t]
         if es_orden:
             numero_orden_critico = valor
             n_orden_instantes = n_ordenes_distintos
-            instante_critico = _orden_a_t(valor, n_orden_instantes)
+            orden_inicial = filas_ord[0][i_t]
+            instante_critico = _orden_a_t(valor, n_orden_instantes, orden_inicial)
         else:
             instante_critico = valor
     vmis = max(fila[i_vmis] for fila in tabla.filas) if i_vmis is not None else None
@@ -771,6 +808,7 @@ def analizar_plastico(tabla: Tabla) -> ResultPlastico:
         n_instantes=n_ordenes_distintos,
         numero_orden_critico=numero_orden_critico,
         n_orden_instantes=n_orden_instantes,
+        orden_inicial=orden_inicial,
         dx_carga_max=dx_max,
         dx_carga_min=dx_min,
         dx_carga_medio=dx_med,
@@ -820,6 +858,7 @@ def analizar_plastico_tidy(tabla: TablaTidy, origen: str) -> ResultPlastico:
             + ", ".join(sorted({r.intitule for r in registros}))
         )
     filas_serie = len(filas_v1)
+    extremas = tuple(sorted({r.extrema for r in filas_v1 if r.extrema is not None}))
     pedir_minimo = any(_serie_pide_minimo(r.intitule) for r in filas_v1)
     filas_v1 = _serie_extrema(filas_v1, pedir_minimo)
     serie_extrema = any(r.extrema is not None for r in filas_v1)
@@ -834,13 +873,22 @@ def analizar_plastico_tidy(tabla: TablaTidy, origen: str) -> ResultPlastico:
     instante_critico: Optional[float] = None
     numero_orden_critico: Optional[float] = None
     n_orden_instantes: Optional[int] = None
+    orden_inicial: Optional[float] = None
     if fila_critica is not None:
         if es_orden:
             numero_orden_critico = fila_critica.instante
             n_orden_instantes = len({r.instante for r in filas_v1})
-            instante_critico = _orden_a_t(numero_orden_critico, n_orden_instantes)
+            orden_inicial = min(r.instante for r in filas_v1)
+            instante_critico = _orden_a_t(
+                numero_orden_critico, n_orden_instantes, orden_inicial
+            )
         else:
             instante_critico = fila_critica.instante
+            if fila_critica.orden is not None:
+                ordenes = [r.orden for r in filas_v1 if r.orden is not None]
+                numero_orden_critico = fila_critica.orden
+                n_orden_instantes = len(set(ordenes))
+                orden_inicial = min(ordenes)
     vmis = [r.vale for r in registros if _magnitud_tidy(r.intitule) == "VMIS"]
     filas_dx = [r for r in registros if _magnitud_tidy(r.intitule) == "DX"]
     dx_max, dx_min, dx_med = _resumen_dx_tidy(filas_dx, solo_ultimo_instante=True)
@@ -854,6 +902,9 @@ def analizar_plastico_tidy(tabla: TablaTidy, origen: str) -> ResultPlastico:
         n_orden_instantes=n_orden_instantes,
         filas_serie=filas_serie,
         serie_extrema=serie_extrema,
+        orden_inicial=orden_inicial,
+        t_desde_inst=not es_orden,
+        extremas=extremas,
         dx_carga_max=dx_max,
         dx_carga_min=dx_min,
         dx_carga_medio=dx_med,
@@ -1041,23 +1092,34 @@ def construir_informe(
             )
         )
         if plastico.numero_orden_critico is not None:
+            if plastico.t_desde_inst:
+                origen_t = "t leído en la columna INST"
+            else:
+                origen_t = "t = (NUME_ORDRE - {:.0f})/(N - 1)".format(
+                    plastico.orden_inicial if plastico.orden_inicial is not None else 1.0
+                )
             lineas.append(
-                "      (NUME_ORDRE = {:.0f} de N = {} instantes: "
-                "t = (NUME_ORDRE - 1)/(N - 1))".format(
+                "      (NUME_ORDRE = {:.0f} de N = {} instantes, primer orden {:.0f}; "
+                "{})".format(
                     plastico.numero_orden_critico,
                     plastico.n_orden_instantes,
+                    plastico.orden_inicial if plastico.orden_inicial is not None else 1.0,
+                    origen_t,
                 )
             )
             if (
                 plastico.serie_extrema
                 and plastico.filas_serie is not None
+                and plastico.n_orden_instantes
                 and plastico.filas_serie != plastico.n_orden_instantes
             ):
+                por_instante = plastico.filas_serie / plastico.n_orden_instantes
                 lineas.append(
-                    "      (tabla EXTREMA: {} filas de la serie con el par "
-                    "MAX/MIN, dos filas por instante; N = {} contado sobre "
-                    "los NUME_ORDRE distintos)".format(
+                    "      (tabla EXTREMA: {} filas de la serie, {:g} por instante "
+                    "({}); N = {} contado sobre los NUME_ORDRE distintos)".format(
                         plastico.filas_serie,
+                        por_instante,
+                        ", ".join(plastico.extremas),
                         plastico.n_orden_instantes,
                     )
                 )

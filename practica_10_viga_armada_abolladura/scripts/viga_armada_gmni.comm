@@ -7,23 +7,26 @@ Ficha de la corrida
 -------------------
 - Practica: P10, viga armada metalica de alma esbelta con rigidizadores
   intermedios (Mesh1_viga_con_rig.med, paneles de a = 1,5 m, alpha = 1,25).
-- Etapa:    3, analisis no lineal geometrico y de material con imperfeccion
-  (GMNIA) mediante STAT_NON_LINE:
+- Etapa:    3, analisis no lineal geometrico con imperfeccion (GMNA) mediante
+  STAT_NON_LINE:
     * Grandes rotaciones y grandes desplazamientos (DEFORMATION='GROT_GDEP').
-    * Elastoplasticidad de von Mises con endurecimiento lineal isotropico
-      (RELATION='VMIS_ISOT_LINE', acero S355: sigma_y = 355 MPa, E_T = 2,0 GPa)
-      integrada en espesor con COQUE_NCOU=3 capas por lamina.
-    * Perturbacion lateral pequena (F_z = 200 N en nodo_alma_ctrl, 0,02 % de la
+    * Material elastico lineal (RELATION='ELAS', acero S355 con E = 210 GPa).
+      En Code_Aster v16.5 los elementos DKT solo admiten GROT_GDEP con
+      RELATION='ELAS'; con VMIS_ISOT_LINE el calculo aborta con <COMPOR1_48>,
+      porque la plasticidad en grandes rotaciones exige COQUE_3D (QUAD9/TRIA7).
+      Por eso no se resuelve un GMNIA: la plastificacion se comprueba despues,
+      comparando VMIS en el plano medio con sigma_y = 355 MPa.
+    * Perturbacion lateral pequena (F_z = 2000 N en nodo_alma_ctrl, 0,20 % de la
       carga vertical maxima) que rompe limpiamente la simetria de bifurcacion
       sin modificar las coordenadas de la malla.
     * Rampa de carga vertical hasta P_max = 1000 kN (~1,85 P_cr,Bryan y
       ~1,4 P_cr,MEF), capturando el codo de abolladura fuera del plano (DZ en
       el alma) y la reserva portante postpandeo por campo de tracciones
-      diagonales hasta la iniciacion de plastificacion local.
+      diagonales; la iniciacion de plastificacion local se estima con VMIS.
 - Version:  Code_Aster v16.5.
 - Entrada:  UNITE=20 -> Mesh1_viga_con_rig.med.
 - Salidas:  UNITE=26 -> curva_gmni_viga.csv (curvas carga-flecha DY en centro
-  de vano, abolladura DZ en alma, extremos de DZ/VMIS/V1 y reacciones en
+  de vano, abolladura DZ en alma, extremos de DZ/VMIS y reacciones en
   apoyos); UNITE=80 -> viga_armada_gmni.rmed.
 """
 
@@ -130,7 +133,7 @@ l_inst = DEFI_LIST_INST(
     ),
 )
 
-# --- Resolucion no lineal geometrica y elastoplastica (GMNIA) ----------------
+# --- Resolucion no lineal geometrica con material elastico (GMNA) -----------
 resu_nl = STAT_NON_LINE(
     MODELE=modelo,
     CHAM_MATER=mater,

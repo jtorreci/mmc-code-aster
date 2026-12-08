@@ -9,10 +9,10 @@ Ficha de la corrida
 - Etapa:    4, evaluacion de la flecha diferida a largo plazo (t -> infinito)
             por fluencia del hormigon mediante el metodo del modulo efectivo
             (EC2, sec. 7.4.3): E_c,eff = E_c / (1 + phi) con coeficiente de
-            fluencia phi = 2,0 (E_c,eff = 10,933 GPa). El umbral EPSD0 y los
-            parametros BT, BC de Mazars se escalan de forma coherente con
-            (1 + phi) para conservar la misma resistencia a traccion f_ctm y la
-            forma adimensional del reblandecimiento mientras el acero B500S
+            fluencia phi = 2,0 (E_c,eff = 10,933 GPa). El umbral EPSD0 se
+            multiplica y BT, BC se dividen por (1 + phi). En compresion el pico
+            se conserva; en traccion no: con BT*EPSD0 > 1 el pico queda en el
+            umbral E_c,eff*EPSD0 (ver manual, practica 4). El acero B500S
             mantiene su modulo integro E_s = 200 GPa (el acero no fluye a
             temperatura ambiente).
 - Version:  Code_Aster v16.5.
@@ -66,8 +66,10 @@ cara = AFFE_CARA_ELEM(
 # E_c,eff = E_c / 3,0 = 10,933333 GPa. Escalado coherente de Mazars:
 #   EPSD0_eff = 3,0 * 9,0e-5 = 2,70e-4 -> E_c,eff * EPSD0_eff = E_c * EPSD0
 #   BT_eff = 12000,0 / 3,0 = 4000,0, BC_eff = 1500,0 / 3,0 = 500,0
-# De este modo se conserva exactamente la tension de fisuracion f_ctm y se
-# multiplica la deformacion del hormigon por (1 + phi), mientras el acero
+#   (la etapa 3, viga_ha_2d_mazars.comm, usa BT = 5000; BT/3 = 1667 conservaria su forma)
+# Ojo: la ley de traccion no conserva su forma ni su pico (el pico de Mazars
+# esta en eps = 1/BT si BT*EPSD0 < 1). La deformacion del hormigon se
+# multiplica por (1 + phi), mientras el acero
 # coarta parcialmente la flecha diferida (n_inf = 18,29 frente a n_0 = 6,10).
 hormigon_dif = DEFI_MATERIAU(
     ELAS=_F(E=32.8e9 / 3.0, NU=0.20, RHO=2500.0, ALPHA=0.0),
