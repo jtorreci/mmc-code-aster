@@ -1,0 +1,346 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+"""Practica 8: Presa de gravedad sobre cimiento rocoso - Etapa 3 (contacto unilateral).
+
+Ficha de la corrida
+-------------------
+- Practica: P08, presa de gravedad de hormigon en deformacion plana (D_PLAN).
+- Etapa:    3, modelo no lineal avanzado con contacto unilateral y friccion
+            de Coulomb (STAT_NON_LINE + DEFI_CONTACT) sobre la malla no
+            conforme (Mesh1_presa_contacto.med), incorporando fisicamente la
+            subpresion triangular plena en la junta presa-cimiento.
+            En t en [0.0, 0.4] se aplica primero el peso propio para cerrar
+            limpiamente el contacto en toda la base; en t en [0.4, 1.0] se
+            incrementan simultaneamente el empuje hidrostatico y la subpresion
+            triangular, provocando la apertura progresiva (grieta) del pie de
+            aguas arriba y la redistribucion de compresiones hacia aguas abajo.
+- Version:  Code_Aster v16.5 (DEBUT() y FIN(), unidades logicas externas).
+- Entrada:  UNITE=20 -> Mesh1_presa_contacto.med
+            Grupos: presa, cimiento (FACE); base_presa (esclava, EDGE),
+            base_cimiento (maestra, EDGE), paramento_aa, base_cimiento_inf,
+            laterales_cimiento (EDGE); coronacion (NODE en (0.0, 40.0, 0.0)).
+- Salidas:  UNITE=26 -> resultados_presa_contacto.csv (extremos a t=1 y curva
+                        DX(INST), DY(INST) de coronacion)
+            UNITE=27 -> perfil_base_contacto.csv (corte horizontal y = 0.20 m
+                        a t = 1.0)
+            UNITE=28 -> contacto_base_presa.csv (DX, DY, LAGS_C y CONT, JEU
+                        en todos los nodos de la base esclava a t = 1.0)
+            UNITE=80 -> presa_contacto.rmed (campos MED para ParaVis).
+
+Nota sobre el coeficiente de friccion:
+Para H_d = 40.0 m, B = 28.0 m, H_w = 39.0 m y subpresion triangular plena,
+la relacion (W - U) / F_w vale 1.302. Un valor minorado mu_dis = 0.75 arroja
+FS_d = 0.98 < 1.00 (colapso por deslizamiento de solido rigido sin drenaje).
+Se adopta la friccion caracteristica roca-hormigon rugoso mu = 0.95
+(phi = 43.5 grados), que da FS_d = 1.24 > 1.15 y garantiza convergencia
+estable de la apertura de grieta sin deslizamiento global descontrolado.
+"""
+
+DEBUT()
+
+# --- Malla, orientacion de pieles y grupo nodal esclavo ----------------------
+mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+# En la malla no conforme, paramento_aa y base_presa son bordes exteriores de
+# presa, mientras que base_cimiento es borde exterior de cimiento. ORIE_PEAU
+# garantiza normales salientes coherentes tanto para PRES_REP como para
+# DEFI_CONTACT:
+#   - paramento_aa  normal (-1,  0) -> PRES_REP > 0 empuja hacia +X (aguas abajo)
+#   - base_presa    normal ( 0, -1) -> PRES_REP > 0 empuja hacia +Y (hacia arriba)
+#   - base_cimiento normal ( 0, +1) -> PRES_REP > 0 empuja hacia -Y (hacia abajo)
+mail = MODI_MAILLAGE(
+    reuse=mail,
+    MAILLAGE=mail,
+    ORIE_PEAU=_F(GROUP_MA_PEAU=('paramento_aa', 'base_presa', 'base_cimiento')),
+)
+
+mail = DEFI_GROUP(
+    reuse=mail,
+    MAILLAGE=mail,
+    CREA_GROUP_NO=_F(GROUP_MA='base_presa', NOM='nodos_base_presa'),
+)
+
+# --- Modelo y materiales elasticos -------------------------------------------
+modelo = AFFE_MODELE(
+    MAILLAGE=mail,
+    AFFE=_F(TOUT='OUI', PHENOMENE='MECANIQUE', MODELISATION='D_PLAN'),
+)
+
+horm = DEFI_MATERIAU(
+    ELAS=_F(E=25.0e9, NU=0.20, RHO=2400.0),
+)
+
+roca = DEFI_MATERIAU(
+    ELAS=_F(E=10.0e9, NU=0.25, RHO=2600.0),
+)
+
+mater = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=modelo,
+    AFFE=(
+        _F(GROUP_MA='presa', MATER=horm),
+        _F(GROUP_MA='cimiento', MATER=roca),
+    ),
+)
+
+# --- Discretizacion temporal y rampas de carga -------------------------------
+# Fase 1 (t en [0.0, 0.4]): aplicacion del peso propio para asentar y cerrar el
+# contacto en toda la base. Fase 2 (t en [0.4, 1.0]): aplicacion progresiva del
+# empuje hidrostatico y de la subpresion triangular plena.
+instantes_base = DEFI_LIST_REEL(
+    DEBUT=0.0,
+    INTERVALLE=(
+        _F(JUSQU_A=0.4, NOMBRE=2),
+        _F(JUSQU_A=1.0, NOMBRE=12),
+    ),
+)
+
+linst = DEFI_LIST_INST(
+    DEFI_LIST=_F(LIST_INST=instantes_base, PAS_MINI=1.0e-5, PAS_MAXI=0.20),
+    METHODE='AUTO',
+    ECHEC=_F(
+        EVENEMENT='ERREUR',
+        ACTION='DECOUPE',
+        SUBD_METHODE='MANUEL',
+        SUBD_PAS=4,
+        SUBD_NIVEAU=5,
+    ),
+)
+
+f_peso = DEFI_FONCTION(
+    NOM_PARA='INST',
+    VALE=(0.0, 0.0, 0.4, 1.0, 1.0, 1.0),
+    PROL_DROITE='CONSTANT',
+    PROL_GAUCHE='CONSTANT',
+)
+
+f_agua = DEFI_FONCTION(
+    NOM_PARA='INST',
+    VALE=(0.0, 0.0, 0.4, 0.0, 1.0, 1.0),
+    PROL_DROITE='CONSTANT',
+    PROL_GAUCHE='CONSTANT',
+)
+
+# --- Condiciones de contorno y acciones --------------------------------------
+# La presa NO lleva DDL_IMPO: se sostiene exclusivamente por contacto y
+# friccion sobre el cimiento rocoso.
+bc = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    DDL_IMPO=(
+        _F(GROUP_MA='base_cimiento_inf', DX=0.0, DY=0.0),
+        _F(GROUP_MA='laterales_cimiento', DX=0.0),
+    ),
+)
+
+peso = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    PESANTEUR=_F(
+        GROUP_MA='presa',
+        GRAVITE=9.81,
+        DIRECTION=(0.0, -1.0, 0.0),
+    ),
+)
+
+# Empuje hidrostatico triangular sobre el paramento de aguas arriba (x = 0).
+f_hidro = DEFI_FONCTION(
+    NOM_PARA='Y',
+    VALE=(0.0, 382590.0, 39.0, 0.0, 40.0, 0.0),
+    PROL_DROITE='CONSTANT',
+    PROL_GAUCHE='CONSTANT',
+)
+
+hidro = AFFE_CHAR_MECA_F(
+    MODELE=modelo,
+    PRES_REP=_F(GROUP_MA='paramento_aa', PRES=f_hidro),
+)
+
+# Subpresion triangular plena u(x) = gamma_w * H_w * (1 - x / B) en [0, 28] m,
+# aplicada como presion intersticial igual y opuesta en ambos labios de la
+# junta: empuja hacia arriba la base de la presa y hacia abajo la roca.
+# La presion de contacto LAGS_C resultante es directamente la tension efectiva.
+f_subp = DEFI_FONCTION(
+    NOM_PARA='X',
+    VALE=(0.0, 382590.0, 28.0, 0.0),
+    PROL_DROITE='CONSTANT',
+    PROL_GAUCHE='CONSTANT',
+)
+
+subp = AFFE_CHAR_MECA_F(
+    MODELE=modelo,
+    PRES_REP=(
+        _F(GROUP_MA='base_presa', PRES=f_subp),
+        _F(GROUP_MA='base_cimiento', PRES=f_subp),
+    ),
+)
+
+# --- Definicion del contacto unilateral con friccion de Coulomb --------------
+# CONTACT_INIT='OUI' y SEUIL_INIT=1.0e4 Pa evitan modos de solido rigido en la
+# iteracion inicial antes de que el peso propio desarrolle compresion normal.
+contacto = DEFI_CONTACT(
+    MODELE=modelo,
+    FORMULATION='CONTINUE',
+    FROTTEMENT='COULOMB',
+    ALGO_RESO_CONT='NEWTON',
+    ALGO_RESO_GEOM='POINT_FIXE',
+    ALGO_RESO_FROT='NEWTON',
+    ZONE=_F(
+        GROUP_MA_MAIT='base_cimiento',
+        GROUP_MA_ESCL='base_presa',
+        COULOMB=0.95,
+        CONTACT_INIT='OUI',
+        SEUIL_INIT=1.0e4,
+    ),
+)
+
+# --- Resolucion no lineal cuasiestatica --------------------------------------
+resu = STAT_NON_LINE(
+    MODELE=modelo,
+    CHAM_MATER=mater,
+    EXCIT=(
+        _F(CHARGE=bc),
+        _F(CHARGE=peso, FONC_MULT=f_peso),
+        _F(CHARGE=hidro, FONC_MULT=f_agua),
+        _F(CHARGE=subp, FONC_MULT=f_agua),
+    ),
+    CONTACT=contacto,
+    COMPORTEMENT=_F(RELATION='ELAS', DEFORMATION='PETIT', TOUT='OUI'),
+    INCREMENT=_F(LIST_INST=linst),
+    NEWTON=_F(MATRICE='TANGENTE', REAC_ITER=1),
+    CONVERGENCE=_F(RESI_GLOB_RELA=1.0e-5, ITER_GLOB_MAXI=30),
+    SOLVEUR=_F(METHODE='MUMPS'),
+)
+
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    CONTRAINTE=('SIGM_NOEU', ),
+    CRITERES=('SIEQ_NOEU', ),
+    DEFORMATION=('EPSI_NOEU', ),
+)
+
+# --- Extraccion de resultados (UNITE=26, 27 y 28) ----------------------------
+tab_ext = POST_RELEVE_T(
+    ACTION=(
+        _F(
+            OPERATION='EXTREMA',
+            INTITULE='siyy_presa',
+            RESULTAT=resu,
+            NOM_CHAM='SIGM_NOEU',
+            NOM_CMP=('SIYY', ),
+            GROUP_MA=('presa', ),
+            INST=1.0,
+        ),
+        _F(
+            OPERATION='EXTREMA',
+            INTITULE='sixy_presa',
+            RESULTAT=resu,
+            NOM_CHAM='SIGM_NOEU',
+            NOM_CMP=('SIXY', ),
+            GROUP_MA=('presa', ),
+            INST=1.0,
+        ),
+        _F(
+            OPERATION='EXTREMA',
+            INTITULE='vmis_presa',
+            RESULTAT=resu,
+            NOM_CHAM='SIEQ_NOEU',
+            NOM_CMP=('VMIS', ),
+            GROUP_MA=('presa', ),
+            INST=1.0,
+        ),
+        _F(
+            OPERATION='EXTREMA',
+            INTITULE='siyy_cimiento',
+            RESULTAT=resu,
+            NOM_CHAM='SIGM_NOEU',
+            NOM_CMP=('SIYY', ),
+            GROUP_MA=('cimiento', ),
+            INST=1.0,
+        ),
+    )
+)
+
+# Historia completa de desplazamientos en coronacion (DX(INST), DY(INST))
+tab_cor = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        INTITULE='coronacion',
+        RESULTAT=resu,
+        NOM_CHAM='DEPL',
+        NOM_CMP=('DX', 'DY'),
+        GROUP_NO=('coronacion', ),
+        TOUT_ORDRE='OUI',
+    )
+)
+
+IMPR_TABLE(TABLE=tab_ext, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_cor, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+
+# Perfil horizontal de tensiones en el cuerpo de la presa (y = 0.20 m, t = 1.0)
+tab_base = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=1.0,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='perfil_base_contacto',
+        TYPE='SEGMENT',
+        NB_POINTS=57,
+        COOR_ORIG=(0.0, 0.20),
+        COOR_EXTR=(27.85, 0.20),
+    ),
+)
+
+IMPR_TABLE(
+    TABLE=tab_base,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'SIXX', 'SIYY', 'SIXY'),
+)
+
+# Diagnostico directo de la junta esclava base_presa a t = 1.0:
+# - DEPL (DX, DY, LAGS_C): desplazamientos y tension efectiva normal de contacto
+#   (LAGS_C <= 0 en compresion; LAGS_C = 0 en la zona abierta / agrietada).
+# - CONT_NOEU (CONT, JEU): estado de contacto (0 abierto, 1 adherido, 2 desliza)
+#   y apertura normal de la grieta JEU [m].
+tab_cont_depl = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        INTITULE='contacto_depl',
+        RESULTAT=resu,
+        NOM_CHAM='DEPL',
+        NOM_CMP=('DX', 'DY', 'LAGS_C'),
+        GROUP_NO=('nodos_base_presa', ),
+        INST=1.0,
+    )
+)
+
+tab_cont_stat = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        INTITULE='contacto_estado',
+        RESULTAT=resu,
+        NOM_CHAM='CONT_NOEU',
+        NOM_CMP=('CONT', 'JEU'),
+        GROUP_NO=('nodos_base_presa', ),
+        INST=1.0,
+    )
+)
+
+IMPR_TABLE(TABLE=tab_cont_depl, UNITE=28, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_cont_stat, UNITE=28, FORMAT='TABLEAU', SEPARATEUR=',')
+
+# --- Exportacion de campos MED para ParaVis (UNITE=80) -----------------------
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=_F(
+        RESULTAT=resu,
+        TOUT_CHAM='OUI',
+        TOUT_ORDRE='OUI',
+        IMPR_NOM_VARI='NON',
+    ),
+)
+
+FIN()

@@ -1,0 +1,213 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+# =============================================================================
+# Practica 4 - Etapa 2: Analisis estatico lineal 1D del portico metalico
+# Code_Aster v16.5 (Salome-Meca v2023)
+#
+# Modelo:
+#   - Geometria en plano XY (Z = 0): luz L = 8,0 m, altura H = 6,0 m.
+#   - Elementos de viga de Timoshenko 3D (POU_D_T) restringidos al plano XY.
+#   - Acero S275: E = 210 GPa, nu = 0,30, rho = 7850 kg/m^3.
+#   - Pilares HEB 140 (eje fuerte en XY) y dintel IPE 240 (eje fuerte en XY).
+#   - Cargas de servicio: P_serv = 450 kN en cabeza de cada pilar +
+#     viento horizontal F_H = 15 kN en nudo_izq (+X).
+#
+# Unidades logicas (.export / AsterStudy):
+#   UNITE=20 -> entrada Mesh1_portico.med
+#   UNITE=26 -> salida resultados_portico_lineal.csv
+#   UNITE=80 -> salida portico_lineal.rmed
+# =============================================================================
+
+DEBUT()
+
+# 1. Lectura de la malla 1D SEG2
+malla = LIRE_MAILLAGE(UNITE=20, FORMAT='MED')
+
+# 2. Modelo mecanico de vigas de Timoshenko (POU_D_T)
+modelo = AFFE_MODELE(
+    MAILLAGE=malla,
+    AFFE=_F(
+        TOUT='OUI',
+        PHENOMENE='MECANIQUE',
+        MODELISATION='POU_D_T',
+    ),
+)
+
+# 3. Material elastico lineal: acero estructural S275
+acero = DEFI_MATERIAU(
+    ELAS=_F(
+        E=210.0e9,
+        NU=0.30,
+        RHO=7850.0,
+        ALPHA=0.0,
+    ),
+)
+
+campo_mat = AFFE_MATERIAU(
+    MAILLAGE=malla,
+    AFFE=_F(TOUT='OUI', MATER=acero),
+)
+
+# 4. Caracteristicas seccionales (EN 10365) y orientacion en plano XY
+#    Con VECT_Y en XY, el eje local z coincide con +Z global en todas las
+#    barras: la flexion en el plano XY actua siempre sobre IZ (momento MFZ,
+#    cortante VY, coeficiente de cortante AY y semialtura RY).
+cara_elem = AFFE_CARA_ELEM(
+    MODELE=modelo,
+    POUTRE=(
+        # Pilares: HEB 140 (A=42,96 cm2, Iy_fuerte=1509 cm4, Iz_debil=549,7 cm4,
+        # It=20,06 cm4, Avz=13,08 cm2 -> AY=3,2844, h/2=0,070 m)
+        _F(
+            GROUP_MA=('pilar_izq', 'pilar_der'),
+            SECTION='GENERALE',
+            CARA=('A', 'IY', 'IZ', 'JX', 'AY', 'AZ', 'RY', 'RZ'),
+            VALE=(
+                42.96e-4,
+                549.7e-8,
+                1509.0e-8,
+                20.06e-8,
+                3.2844,
+                1.430,
+                0.070,
+                0.070,
+            ),
+        ),
+        # Dintel: IPE 240 (A=39,12 cm2, Iy_fuerte=3892 cm4, Iz_debil=283,6 cm4,
+        # It=12,88 cm4, Avz=19,14 cm2 -> AY=2,0439, h/2=0,120 m)
+        _F(
+            GROUP_MA='dintel',
+            SECTION='GENERALE',
+            CARA=('A', 'IY', 'IZ', 'JX', 'AY', 'AZ', 'RY', 'RZ'),
+            VALE=(
+                39.12e-4,
+                283.6e-8,
+                3892.0e-8,
+                12.88e-8,
+                2.0439,
+                1.665,
+                0.120,
+                0.060,
+            ),
+        ),
+    ),
+    ORIENTATION=(
+        _F(GROUP_MA=('pilar_izq', 'pilar_der'), CARA='VECT_Y', VALE=(-1.0, 0.0, 0.0)),
+        _F(GROUP_MA='dintel', CARA='VECT_Y', VALE=(0.0, 1.0, 0.0)),
+    ),
+)
+
+# 5. Condiciones de contorno: restriccion al plano XY + bases empotradas
+#    (sin duplicar grados de libertad en los nodos de base)
+bc_dir = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    DDL_IMPO=(
+        _F(TOUT='OUI', DZ=0.0, DRX=0.0, DRY=0.0),
+        _F(GROUP_NO=('base_izq', 'base_der'), DX=0.0, DY=0.0, DRZ=0.0),
+    ),
+)
+
+# 6. Cargas de servicio: P_serv = 450 kN por pilar + viento F_H = 15 kN (+X)
+carga_serv = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    FORCE_NODALE=(
+        _F(GROUP_NO='nudo_izq', FX=15.0e3, FY=-450.0e3),
+        _F(GROUP_NO='nudo_der', FY=-450.0e3),
+    ),
+)
+
+# 7. Resolucion estatica lineal
+resu_lin = MECA_STATIQUE(
+    MODELE=modelo,
+    CHAM_MATER=campo_mat,
+    CARA_ELEM=cara_elem,
+    EXCIT=(
+        _F(CHARGE=bc_dir),
+        _F(CHARGE=carga_serv),
+    ),
+)
+
+# 8. Postproceso de esfuerzos generalizados, tensiones en fibra extrema y reacciones
+resu_lin = CALC_CHAMP(
+    reuse=resu_lin,
+    RESULTAT=resu_lin,
+    CONTRAINTE=('EFGE_ELNO', 'EFGE_NOEU', 'SIPO_ELNO', 'SIPO_NOEU'),
+    FORCE=('REAC_NODA',),
+)
+
+# 9. Extraccion de tablas CSV en UNITE=26 (resultados_portico_lineal.csv)
+tab_depl = POST_RELEVE_T(
+    ACTION=_F(
+        INTITULE='depl_nudos',
+        RESULTAT=resu_lin,
+        NOM_CHAM='DEPL',
+        GROUP_NO=('nudo_izq', 'nudo_der', 'centro_dintel'),
+        NOM_CMP=('DX', 'DY', 'DRZ'),
+        OPERATION='EXTRACTION',
+    ),
+)
+
+tab_reac = POST_RELEVE_T(
+    ACTION=_F(
+        INTITULE='reac_bases',
+        RESULTAT=resu_lin,
+        NOM_CHAM='REAC_NODA',
+        GROUP_NO=('base_izq', 'base_der'),
+        NOM_CMP=('DX', 'DY', 'DRZ'),
+        OPERATION='EXTRACTION',
+    ),
+)
+
+tab_efge_bases = POST_RELEVE_T(
+    ACTION=_F(
+        INTITULE='efge_bases',
+        RESULTAT=resu_lin,
+        NOM_CHAM='EFGE_NOEU',
+        GROUP_NO=('base_izq', 'base_der'),
+        NOM_CMP=('N', 'VY', 'MFZ'),
+        OPERATION='EXTRACTION',
+    ),
+)
+
+tab_efge_nudos = POST_RELEVE_T(
+    ACTION=_F(
+        INTITULE='efge_nudos',
+        RESULTAT=resu_lin,
+        NOM_CHAM='EFGE_NOEU',
+        GROUP_NO=('nudo_izq', 'nudo_der'),
+        NOM_CMP=('MFZ',),
+        OPERATION='EXTRACTION',
+    ),
+)
+
+tab_sipo_bases = POST_RELEVE_T(
+    ACTION=_F(
+        INTITULE='sipo_bases',
+        RESULTAT=resu_lin,
+        NOM_CHAM='SIPO_NOEU',
+        GROUP_NO=('base_izq', 'base_der'),
+        NOM_CMP=('SN', 'SMFZ'),
+        OPERATION='EXTRACTION',
+    ),
+)
+
+for tabla in (tab_depl, tab_reac, tab_efge_bases, tab_efge_nudos, tab_sipo_bases):
+    IMPR_TABLE(
+        TABLE=tabla,
+        UNITE=26,
+        FORMAT='TABLEAU',
+        SEPARATEUR=',',
+    )
+
+# 10. Exportacion de resultados MED para ParaVis (UNITE=80)
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=_F(
+        RESULTAT=resu_lin,
+        TOUT_CHAM='OUI',
+        TOUT_ORDRE='OUI',
+    ),
+)
+
+FIN()

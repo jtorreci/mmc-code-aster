@@ -1,0 +1,346 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+"""Practica 5 MMC/TE: deposito cilindrico con base empotrada y gradiente termico.
+
+Ficha de la corrida
+-------------------
+- Practica: P05, deposito cilindrico de hormigon armado en axisimetria (AXIS).
+- Etapa:    3 (modelo completo lineal - diagnostico termoelastico), base
+            empotrada (DX = DY = 0 en base) + presion hidrostatica del agua
+            p(y) = gamma_w*(H - y) en cara_int + gradiente termico estacionario
+            de invierno (T_int = 20 C en cara_int, T_ext = 0 C en cara_ext,
+            T_ref = 20 C) resuelto con THER_LINEAIRE y acoplado via AFFE_VARC.
+- Version:  Code_Aster v16.5 (fichero de comandos de lote).
+- Entrada:  UNITE=20 -> Mesh1_deposito.med (malla estructurada 6 x 50 QUAD4).
+            Grupos utilizados: base, cara_int, cara_ext (EDGE); pie_int,
+            pie_ext, media_ext (NODE).
+- Salidas:  UNITE=26 -> resultados_termoelastico.csv (extremos de SIYY, SIZZ,
+            VMIS, DX y TEMP; valores nodales en pie_int, pie_ext y media_ext).
+            UNITE=27 -> perfil_termoelastico.csv (perfiles verticales en
+            x = 6.0 m y x = 6.30 m, 51 puntos, mas perfil radial a media
+            altura y = 2.5 m de tensiones y temperatura, 7 puntos).
+            UNITE=80 -> deposito_termoelastico.rmed (campos mecanicos y campo
+            termico TEMP en el mismo MED para ParaVis).
+            UNITE=6  -> copia de resumen en el log de ejecucion.
+
+Unidades SI: R_i = 6.0 m, e = 0.30 m, R_e = 6.30 m, R = 6.15 m, H = 5.0 m,
+E = 30.0e9 Pa, nu = 0.20, rho = 2500.0 kg/m3, alpha = 1.0e-5 K^-1,
+lambda_t = 1.6 W/(m*K), gamma_w = 9810.0 N/m3, T_int = 20 C, T_ext = 0 C,
+T_ref = 20 C (Delta T = 20 K).
+
+Diagnostico fisico: el gradiente termico coartado genera tracciones biaxiales
+sigma_th = E*alpha*DeltaT / (2*(1 - nu)) = 3.75 MPa en cara_ext (por encima de
+la resistencia media a traccion del hormigon f_ctm ~ 2.9 MPa), superando con
+amplitud la traccion de membrana hidrostatica (~1.01 MPa en base, ~0.50 MPa a
+media altura). Ademas, el enfriamiento medio DeltaT_m ~ -10 K coartado por el
+empotramiento en base produce un pico intenso de traccion en pie_ext.
+"""
+
+DEBUT()
+
+# --- 1. Malla y modelos termico y mecanico axisimetricos ---------------------
+mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+mod_th = AFFE_MODELE(
+    MAILLAGE=mail,
+    AFFE=_F(TOUT='OUI', PHENOMENE='THERMIQUE', MODELISATION='AXIS'),
+)
+
+mod_mec = AFFE_MODELE(
+    MAILLAGE=mail,
+    AFFE=_F(TOUT='OUI', PHENOMENE='MECANIQUE', MODELISATION='AXIS'),
+)
+
+# --- 2. Material: hormigon termoelastico lineal isotropo ---------------------
+hormigon = DEFI_MATERIAU(
+    ELAS=_F(E=30.0e9, NU=0.20, RHO=2500.0, ALPHA=1.0e-5),
+    THER=_F(LAMBDA=1.6),
+)
+
+# --- 3. Problema termico estacionario (conduccion radial 1D axisimetrica) ----
+mat_th = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=mod_th,
+    AFFE=_F(TOUT='OUI', MATER=hormigon),
+)
+
+# Invierno exterior: agua interior a 20 C, ambiente exterior a 0 C; base y
+# coronacion adiabaticas por defecto (flujo nulo).
+bc_th = AFFE_CHAR_THER(
+    MODELE=mod_th,
+    TEMP_IMPO=(
+        _F(GROUP_MA='cara_int', TEMP=20.0),
+        _F(GROUP_MA='cara_ext', TEMP=0.0),
+    ),
+)
+
+l_th = DEFI_LIST_REEL(VALE=(0.0,))
+
+res_th = THER_LINEAIRE(
+    MODELE=mod_th,
+    CHAM_MATER=mat_th,
+    EXCIT=_F(CHARGE=bc_th),
+    TYPE_CALCUL='STAT',
+    INCREMENT=_F(LIST_INST=l_th),
+)
+
+# --- 4. Acoplamiento termoelastico debil (AFFE_VARC) -------------------------
+mat_mec = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=mod_mec,
+    AFFE=_F(TOUT='OUI', MATER=hormigon),
+    AFFE_VARC=_F(
+        TOUT='OUI',
+        NOM_VARC='TEMP',
+        EVOL=res_th,
+        VALE_REF=20.0,
+        PROL_GAUCHE='CONSTANT',
+        PROL_DROITE='CONSTANT',
+    ),
+)
+
+# --- 5. Condiciones de contorno mecanicas (base empotrada) y presion ---------
+bc_emp = AFFE_CHAR_MECA(
+    MODELE=mod_mec,
+    DDL_IMPO=_F(GROUP_MA='base', DX=0.0, DY=0.0),
+)
+
+p_hidro = DEFI_FONCTION(
+    NOM_PARA='Y',
+    VALE=(0.0, 49050.0, 5.0, 0.0),
+    PROL_GAUCHE='CONSTANT',
+    PROL_DROITE='CONSTANT',
+)
+
+carga_hidro = AFFE_CHAR_MECA_F(
+    MODELE=mod_mec,
+    PRES_REP=_F(GROUP_MA='cara_int', PRES=p_hidro),
+)
+
+# --- 6. Resolucion termoelastica lineal --------------------------------------
+resu = MECA_STATIQUE(
+    MODELE=mod_mec,
+    CHAM_MATER=mat_mec,
+    EXCIT=(
+        _F(CHARGE=bc_emp),
+        _F(CHARGE=carga_hidro),
+    ),
+)
+
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    CONTRAINTE=('SIGM_NOEU', ),
+    CRITERES=('SIEQ_NOEU', ),
+    DEFORMATION=('EPSI_NOEU', ),
+)
+
+# --- 7. Extraccion de extremos y puntos de control (UNITE=26) ----------------
+t_temp = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=res_th,
+        TOUT='OUI',
+        NOM_CHAM='TEMP',
+        NOM_CMP=('TEMP', ),
+        INTITULE='termo_temp_ext',
+    ),
+)
+
+t_siyy = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=resu,
+        TOUT='OUI',
+        NOM_CHAM='SIGM_NOEU',
+        NOM_CMP=('SIYY', ),
+        INTITULE='termo_siyy_ext',
+    ),
+)
+
+t_sizz = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=resu,
+        TOUT='OUI',
+        NOM_CHAM='SIGM_NOEU',
+        NOM_CMP=('SIZZ', ),
+        INTITULE='termo_sizz_ext',
+    ),
+)
+
+t_vmis = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=resu,
+        TOUT='OUI',
+        NOM_CHAM='SIEQ_NOEU',
+        NOM_CMP=('VMIS', ),
+        INTITULE='termo_vmis_ext',
+    ),
+)
+
+t_dx = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=resu,
+        TOUT='OUI',
+        NOM_CHAM='DEPL',
+        NOM_CMP=('DX', ),
+        INTITULE='termo_dx_ext',
+    ),
+)
+
+t_pie_int = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='pie_int',
+        NOM_CHAM='SIGM_NOEU',
+        NOM_CMP=('SIXX', 'SIYY', 'SIZZ'),
+        INTITULE='th_pie_int_sig',
+    ),
+)
+
+t_pie_ext = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='pie_ext',
+        NOM_CHAM='SIGM_NOEU',
+        NOM_CMP=('SIXX', 'SIYY', 'SIZZ'),
+        INTITULE='th_pie_ext_sig',
+    ),
+)
+
+t_media_ext = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='media_ext',
+        NOM_CHAM='SIGM_NOEU',
+        NOM_CMP=('SIXX', 'SIYY', 'SIZZ'),
+        INTITULE='th_med_ext_sig',
+    ),
+)
+
+for tabla in (t_temp, t_siyy, t_sizz, t_vmis, t_dx, t_pie_int, t_pie_ext, t_media_ext):
+    IMPR_TABLE(TABLE=tabla, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+    IMPR_TABLE(TABLE=tabla, UNITE=6, FORMAT='TABLEAU')
+
+# --- 8. Perfiles verticales y radial a media altura (UNITE=27) ---------------
+t_prof_int_sig = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    NUME_ORDRE=1,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='th_c_int_sig',
+        TYPE='SEGMENT',
+        NB_POINTS=51,
+        COOR_ORIG=(6.0, 0.0),
+        COOR_EXTR=(6.0, 5.0),
+    ),
+)
+
+t_prof_ext_sig = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    NUME_ORDRE=1,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='th_c_ext_sig',
+        TYPE='SEGMENT',
+        NB_POINTS=51,
+        COOR_ORIG=(6.30, 0.0),
+        COOR_EXTR=(6.30, 5.0),
+    ),
+)
+
+t_prof_ext_dep = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    NUME_ORDRE=1,
+    NOM_CHAM='DEPL',
+    LIGN_COUPE=_F(
+        INTITULE='th_c_ext_dep',
+        TYPE='SEGMENT',
+        NB_POINTS=51,
+        COOR_ORIG=(6.30, 0.0),
+        COOR_EXTR=(6.30, 5.0),
+    ),
+)
+
+# Perfil transversal (espesor) a media altura y = 2.5 m para comprobar el
+# equilibrio circunferencial integral int_{R_i}^{R_e} SIZZ dr = p(2.5)*R
+# y la distribucion de temperaturas T(r).
+t_rad_sig = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    NUME_ORDRE=1,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='th_rad_y25_sig',
+        TYPE='SEGMENT',
+        NB_POINTS=7,
+        COOR_ORIG=(6.0, 2.5),
+        COOR_EXTR=(6.30, 2.5),
+    ),
+)
+
+t_rad_temp = MACR_LIGN_COUPE(
+    RESULTAT=res_th,
+    NOM_CHAM='TEMP',
+    LIGN_COUPE=_F(
+        INTITULE='th_rad_y25_tmp',
+        TYPE='SEGMENT',
+        NB_POINTS=7,
+        COOR_ORIG=(6.0, 2.5),
+        COOR_EXTR=(6.30, 2.5),
+    ),
+)
+
+IMPR_TABLE(
+    TABLE=t_prof_int_sig,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'SIXX', 'SIYY', 'SIZZ'),
+)
+IMPR_TABLE(
+    TABLE=t_prof_ext_sig,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'SIXX', 'SIYY', 'SIZZ'),
+)
+IMPR_TABLE(
+    TABLE=t_prof_ext_dep,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'DX', 'DY'),
+)
+IMPR_TABLE(
+    TABLE=t_rad_sig,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'SIXX', 'SIYY', 'SIZZ'),
+)
+IMPR_TABLE(
+    TABLE=t_rad_temp,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'TEMP'),
+)
+
+# --- 9. Exportacion MED para ParaVis (UNITE=80) ------------------------------
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=(
+        _F(RESULTAT=resu, TOUT_CHAM='OUI', TOUT_ORDRE='OUI'),
+        _F(RESULTAT=res_th, TOUT_CHAM='OUI', TOUT_ORDRE='OUI'),
+    ),
+)
+
+FIN()

@@ -1,0 +1,202 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+"""Practica 11: Pasarela peatonal mixta - Etapa 3 (modal + armonico sin TMD).
+
+Ficha de la corrida
+-------------------
+- Practica: P11, pasarela peatonal mixta sin amortiguador de masa sintonizada.
+- Etapa:    3, diagnostico dinamico lineal:
+  (a) extraccion de los 6 primeros modos propios con CALC_MODES y normalizacion
+      a desplazamiento maximo unitario (NORM_MODE, NORME='TRAN') para obtener
+      directamente la frecuencia fundamental f1 y la masa modal M1*;
+  (b) barrido armonico directo en base fisica (DYNA_VIBRA, TYPE_CALCUL='HARM',
+      BASE_CALCUL='PHYS') en f en [1.0, 3.0] Hz (201 frecuencias, paso 0.01 Hz)
+      con amortiguamiento de Rayleigh xi = 1.0 % y fuerza peatonal armonica
+      F0 = 2.5 kN aplicada en el centro del vano (grupo centro).
+- Version:  Code_Aster v16.5.
+- Entrada:  UNITE=20 -> Mesh1_pasarela.med.
+- Salidas:  UNITE=26 -> modos_sin_tmd.csv (frecuencias y masas generalizadas);
+  UNITE=27 -> frf_sin_tmd.csv (FRF de aceleracion |a_z(f)| y desplazamiento
+  |u_z(f)| en centro); UNITE=80 -> pasarela_modal.rmed (formas modales).
+
+Convencion de amortiguamiento de Rayleigh en Code_Aster (R5.05.04):
+    C = AMOR_ALPHA * K + AMOR_BETA * M
+Para xi = 0.01 con derivada nula en omega_1 = 2*pi*2.04219 = 12.83145 rad/s:
+    AMOR_ALPHA = xi / omega_1 = 7.79335380e-04 s
+    AMOR_BETA  = xi * omega_1 = 1.28314462e-01 1/s
+"""
+
+DEBUT()
+
+# --- Lectura de malla y modelo hibrido sin TMD -------------------------------
+mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+modelo = AFFE_MODELE(
+    MAILLAGE=mail,
+    AFFE=(
+        _F(GROUP_MA='tablero', PHENOMENE='MECANIQUE', MODELISATION='DKT'),
+        _F(GROUP_MA='vigas', PHENOMENE='MECANIQUE', MODELISATION='POU_D_T'),
+    ),
+)
+
+# --- Materiales con amortiguamiento de Rayleigh xi = 1.0 % en f1 -------------
+AMOR_ALPHA_RAY = 7.79335380e-04
+AMOR_BETA_RAY = 1.28314462e-01
+
+horm = DEFI_MATERIAU(
+    ELAS=_F(
+        E=30.0e9,
+        NU=0.20,
+        RHO=2500.0,
+        AMOR_ALPHA=AMOR_ALPHA_RAY,
+        AMOR_BETA=AMOR_BETA_RAY,
+    )
+)
+
+acero = DEFI_MATERIAU(
+    ELAS=_F(
+        E=210.0e9,
+        NU=0.30,
+        RHO=7850.0,
+        AMOR_ALPHA=AMOR_ALPHA_RAY,
+        AMOR_BETA=AMOR_BETA_RAY,
+    )
+)
+
+mater = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=modelo,
+    AFFE=(
+        _F(GROUP_MA='tablero', MATER=horm),
+        _F(GROUP_MA='vigas', MATER=acero),
+    ),
+)
+
+# --- Caracteristicas de lamina y vigas ---------------------------------------
+cara = AFFE_CARA_ELEM(
+    MODELE=modelo,
+    COQUE=_F(
+        GROUP_MA='tablero',
+        EPAIS=0.14,
+        VECTEUR=(1.0, 0.0, 0.0),
+    ),
+    POUTRE=_F(
+        GROUP_MA='vigas',
+        SECTION='GENERALE',
+        CARA=('A', 'IY', 'IZ', 'AY', 'AZ', 'JX'),
+        VALE=(
+            2.920000e-02,
+            6.394333e-03,
+            1.366917e-04,
+            2.190000,
+            2.212121,
+            3.966933e-06,
+        ),
+    ),
+    ORIENTATION=_F(
+        GROUP_MA='vigas',
+        CARA='VECT_Y',
+        VALE=(0.0, 1.0, 0.0),
+    ),
+)
+
+# --- Apoyos y excitacion armonica peatonal F0 = 2.5 kN en centro -------------
+bc = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    DDL_IMPO=(
+        _F(GROUP_NO='apoyo_izq', DX=0.0, DY=0.0, DZ=0.0),
+        _F(GROUP_NO='apoyo_der', DY=0.0, DZ=0.0),
+    ),
+)
+
+carga_arm = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    FORCE_NODALE=_F(GROUP_NO='centro', FZ=-2500.0),
+)
+
+# --- Ensamblaje de matrices K, M, C y vector de fuerza -----------------------
+ASSEMBLAGE(
+    MODELE=modelo,
+    CHAM_MATER=mater,
+    CARA_ELEM=cara,
+    CHARGE=bc,
+    NUME_DDL=CO('nddl'),
+    MATR_ASSE=(
+        _F(MATRICE=CO('rigi'), OPTION='RIGI_MECA'),
+        _F(MATRICE=CO('mass'), OPTION='MASS_MECA'),
+        _F(MATRICE=CO('amor'), OPTION='AMOR_MECA'),
+    ),
+    VECT_ASSE=(
+        _F(VECTEUR=CO('vec_f'), OPTION='CHAR_MECA', CHARGE=carga_arm),
+    ),
+)
+
+# --- Analisis modal: 6 primeras frecuencias propias --------------------------
+modos = CALC_MODES(
+    MATR_RIGI=rigi,
+    MATR_MASS=mass,
+    OPTION='PLUS_PETITE',
+    CALC_FREQ=_F(NMAX_FREQ=6),
+)
+
+modos = NORM_MODE(reuse=modos, MODE=modos, NORME='TRAN')
+
+tab_modos = RECU_TABLE(CO=modos, NOM_PARA=('FREQ', 'MASS_GENE'))
+IMPR_TABLE(TABLE=tab_modos, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=_F(RESULTAT=modos, TOUT_CHAM='OUI', TOUT_ORDRE='OUI'),
+)
+
+# --- Barrido armonico en frecuencia f en [1.0, 3.0] Hz (paso 0.01 Hz) --------
+l_freq = DEFI_LIST_REEL(
+    DEBUT=1.0,
+    INTERVALLE=_F(JUSQU_A=3.0, PAS=0.01),
+)
+
+harm = DYNA_VIBRA(
+    TYPE_CALCUL='HARM',
+    BASE_CALCUL='PHYS',
+    MODELE=modelo,
+    CHAM_MATER=mater,
+    CARA_ELEM=cara,
+    MATR_MASS=mass,
+    MATR_RIGI=rigi,
+    MATR_AMOR=amor,
+    LIST_FREQ=l_freq,
+    TOUT_CHAM='OUI',
+    EXCIT=_F(VECT_ASSE=vec_f, COEF_MULT=1.0),
+)
+
+# --- Exportacion de la FRF |a_z(f)| y |u_z(f)| en el centro del vano ---------
+tab_frf = POST_RELEVE_T(
+    ACTION=(
+        _F(
+            OPERATION='EXTRACTION',
+            INTITULE='frf_acce_centro',
+            RESULTAT=harm,
+            NOM_CHAM='ACCE',
+            NOM_CMP=('DZ', ),
+            GROUP_NO=('centro', ),
+            FORMAT_C='MODULE',
+            TOUT_ORDRE='OUI',
+        ),
+        _F(
+            OPERATION='EXTRACTION',
+            INTITULE='frf_depl_centro',
+            RESULTAT=harm,
+            NOM_CHAM='DEPL',
+            NOM_CMP=('DZ', ),
+            GROUP_NO=('centro', ),
+            FORMAT_C='MODULE',
+            TOUT_ORDRE='OUI',
+        ),
+    )
+)
+
+IMPR_TABLE(TABLE=tab_frf, UNITE=27, FORMAT='TABLEAU', SEPARATEUR=',')
+
+FIN()

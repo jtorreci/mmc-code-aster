@@ -1,0 +1,58 @@
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000031 CALCULE LE 07/12/2026 A 19:42:29 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,NOEUD,RESU,NOM_CHAM,NUME_ORDRE,INST,ABSC_CURV,COOR_X,COOR_Y,COOR_Z,DY
+dy_centro       ,N4      ,00000009,DEPL            ,           1, 0.00000E+00, 0.00000E+00, 3.00000E+00, 0.00000E+00, 0.00000E+00,-3.21833E-03
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000032 CALCULE LE 07/12/2026 A 19:42:29 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,RESU,NOM_CHAM,NUME_ORDRE,INST,EXTREMA,NOEUD,CMP,VALE
+sixx_horm       ,00000009,SIGM_NOEU       ,           1, 0.00000E+00,MAX     ,N4      ,SIXX    , 6.69187E+06
+sixx_horm       ,00000009,SIGM_NOEU       ,           1, 0.00000E+00,MIN     ,N8      ,SIXX    ,-7.15661E+06
+sixx_horm       ,00000009,SIGM_NOEU       ,           1, 0.00000E+00,MAXI_ABS,N8      ,SIXX    , 7.15661E+06
+sixx_horm       ,00000009,SIGM_NOEU       ,           1, 0.00000E+00,MINI_ABS,N9      ,SIXX    , 3.63661E+04
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000033 CALCULE LE 07/12/2026 A 19:42:29 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,RESU,NOM_CHAM,NUME_ORDRE,INST,EXTREMA,NOEUD,CMP,VALE
+prin1_horm      ,00000009,SIEQ_NOEU       ,           1, 0.00000E+00,MAX     ,N4      ,PRIN_1  , 0.00000E+00
+prin1_horm      ,00000009,SIEQ_NOEU       ,           1, 0.00000E+00,MIN     ,N8      ,PRIN_1  ,-7.20480E+06
+prin1_horm      ,00000009,SIEQ_NOEU       ,           1, 0.00000E+00,MAXI_ABS,N8      ,PRIN_1  , 7.20480E+06
+prin1_horm      ,00000009,SIEQ_NOEU       ,           1, 0.00000E+00,MINI_ABS,N4      ,PRIN_1  , 0.00000E+00
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000034 CALCULE LE 07/12/2026 A 19:42:29 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,RESU,NOM_CHAM,NUME_ORDRE,INST,EXTREMA,NOEUD,CMP,VALE
+n_armadura      ,00000009,EFGE_NOEU       ,           1, 0.00000E+00,MAX     ,N3      ,N       , 1.15768E+05
+n_armadura      ,00000009,EFGE_NOEU       ,           1, 0.00000E+00,MIN     ,N5      ,N       , 9.32012E+03
+n_armadura      ,00000009,EFGE_NOEU       ,           1, 0.00000E+00,MAXI_ABS,N3      ,N       , 1.15768E+05
+n_armadura      ,00000009,EFGE_NOEU       ,           1, 0.00000E+00,MINI_ABS,N5      ,N       , 9.32012E+03
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000035 CALCULE LE 07/12/2026 A 19:42:29 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,NOEUD,RESU,NOM_CHAM,NUME_ORDRE,INST,ABSC_CURV,COOR_X,COOR_Y,COOR_Z,N
+n_arm_centro    ,N3      ,00000009,EFGE_NOEU       ,           1, 0.00000E+00, 0.00000E+00, 3.00000E+00, 5.00000E-02, 0.00000E+00, 1.15768E+05
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000036 CALCULE LE 07/12/2026 A 19:42:29 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,NOEUD,RESU,NOM_CHAM,NUME_ORDRE,INST,ABSC_CURV,COOR_X,COOR_Y,COOR_Z,DY
+reac_izq        ,N2      ,00000009,REAC_NODA       ,           1, 0.00000E+00, 0.00000E+00, 0.00000E+00, 0.00000E+00, 0.00000E+00, 2.10000E+05
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000037 CALCULE LE 07/12/2026 A 19:42:29 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,NOEUD,RESU,NOM_CHAM,NUME_ORDRE,INST,ABSC_CURV,COOR_X,COOR_Y,COOR_Z,DY
+reac_der        ,N6      ,00000009,REAC_NODA       ,           1, 0.00000E+00, 0.00000E+00, 6.00000E+00, 0.00000E+00, 0.00000E+00, 2.10000E+05
+

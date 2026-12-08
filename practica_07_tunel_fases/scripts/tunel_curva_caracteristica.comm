@@ -1,0 +1,262 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+"""Practica 7 MMC: tunel en macizo rocoso (etapa 2, curva caracteristica MC).
+
+Ficha de la corrida
+-------------------
+- Practica: P07, tunel excavado por fases en macizo rocoso (D_PLAN, simetria x >= 0).
+- Etapa:    2, obtencion de la curva caracteristica completa del terreno
+            (Ground Reaction Curve, GRC) sin sostenimiento con ley elastoplastica
+            MOHR_COULOMB no asociada (c = 0.45 MPa, phi = 30 deg, psi = 10 deg).
+            Estrategia de carga en dos tramos temporales:
+            - t en [0.0, 0.2]: rampa simultanea de presion exterior p0 y presion
+              interior p_i = p0 hasta 3.0 MPa -> estado hidrostatico exacto sin
+              plastificacion;
+            - t en [0.2, 1.0]: presion exterior constante p0 = 3.0 MPa mientras
+              p_i(t) = (1 - lambda)*p0 desciende hasta 0 (lambda = (t - 0.2)/0.8).
+            El inicio de plastificacion se produce en lambda_cr = 0.630
+            (p_i,cr = 1.110 MPa), alcanzando en t = 1.0 (p_i = 0) un radio
+            plastico analitico Rp = 6.23 m (Rp/R = 1.56) y convergencia
+            u_r,pl = 15.26 mm.
+- Version:  Code_Aster v16.5 (DEBUT() / FIN(), sin DEFI_FICHIER).
+- Entrada:  UNITE=20 -> Mesh1_tunel_sin_rev.med.
+- Salidas:  UNITE=26 -> resultados_curva_caracteristica.csv (extremos V1, V2,
+            VMIS y serie temporal DEPL en hastial, clave y solera -> curva GRC);
+            UNITE=27 -> perfil_radial_mc.csv (corte radial y = 0, x en [4, 32] m
+            en INST=1.0 con SIGM_NOEU, VARI_NOEU y DEPL, mas DEPL en INST=0.2);
+            UNITE=80 -> tunel_curva_caracteristica.rmed (con IMPR_NOM_VARI='NON').
+"""
+
+DEBUT()
+
+# --- Malla y orientacion de fronteras ----------------------------------------
+mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+mail = MODI_MAILLAGE(
+    reuse=mail,
+    MAILLAGE=mail,
+    ORIE_PEAU=_F(GROUP_MA_PEAU=('borde_ext', 'contorno_tunel')),
+)
+
+modelo = AFFE_MODELE(
+    MAILLAGE=mail,
+    AFFE=_F(TOUT='OUI', PHENOMENE='MECANIQUE', MODELISATION='D_PLAN'),
+)
+
+# --- Material elastoplastico MOHR_COULOMB no asociado ------------------------
+# ALPHA=0.0 declarado explicitamente dentro de ELAS (requisito v16.5).
+roca_mc = DEFI_MATERIAU(
+    ELAS=_F(E=2.0e9, NU=0.25, ALPHA=0.0),
+    MOHR_COULOMB=_F(COHESION=0.45e6, PHI=30.0, ANGDIL=10.0),
+)
+
+mater = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=modelo,
+    AFFE=_F(GROUP_MA='macizo', MATER=roca_mc),
+)
+
+# --- Rampas temporales y discretizacion adaptativa ---------------------------
+rampa_ext = DEFI_FONCTION(
+    NOM_PARA='INST',
+    VALE=(0.0, 0.0, 0.2, 1.0, 1.0, 1.0),
+)
+
+rampa_int = DEFI_FONCTION(
+    NOM_PARA='INST',
+    VALE=(0.0, 0.0, 0.2, 1.0, 1.0, 0.0),
+)
+
+# 2 pasos en equilibrio hidrostatico [0, 0.2] + 20 pasos de desconfinamiento
+# (incremento nominal delta_lambda = 0.05 por paso) con subdivision automatica.
+inst_base = DEFI_LIST_REEL(
+    DEBUT=0.0,
+    INTERVALLE=(
+        _F(JUSQU_A=0.2, NOMBRE=2),
+        _F(JUSQU_A=1.0, NOMBRE=20),
+    ),
+)
+
+linst = DEFI_LIST_INST(
+    DEFI_LIST=_F(LIST_INST=inst_base, PAS_MINI=1.0e-5, PAS_MAXI=0.10),
+    METHODE='AUTO',
+    ECHEC=_F(
+        EVENEMENT='ERREUR',
+        ACTION='DECOUPE',
+        SUBD_METHODE='MANUEL',
+        SUBD_PAS=4,
+        SUBD_NIVEAU=6,
+    ),
+)
+
+# --- Condiciones de contorno y presiones -------------------------------------
+bc_cin = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    DDL_IMPO=(
+        _F(GROUP_MA='simetria', DX=0.0),
+        _F(GROUP_NO='hastial', DY=0.0),
+    ),
+)
+
+ch_ext = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    PRES_REP=_F(GROUP_MA='borde_ext', PRES=3.0e6),
+)
+
+ch_int = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    PRES_REP=_F(GROUP_MA='contorno_tunel', PRES=3.0e6),
+)
+
+# --- Resolucion no lineal STAT_NON_LINE --------------------------------------
+resu = STAT_NON_LINE(
+    MODELE=modelo,
+    CHAM_MATER=mater,
+    EXCIT=(
+        _F(CHARGE=bc_cin),
+        _F(CHARGE=ch_ext, FONC_MULT=rampa_ext),
+        _F(CHARGE=ch_int, FONC_MULT=rampa_int),
+    ),
+    INCREMENT=_F(LIST_INST=linst),
+    COMPORTEMENT=_F(
+        GROUP_MA='macizo',
+        RELATION='MOHR_COULOMB',
+        DEFORMATION='PETIT',
+    ),
+    NEWTON=_F(MATRICE='TANGENTE', REAC_ITER=1),
+    CONVERGENCE=_F(RESI_GLOB_RELA=1.0e-6, ITER_GLOB_MAXI=40),
+)
+
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    CONTRAINTE=('SIGM_NOEU', ),
+    CRITERES=('SIEQ_NOEU', ),
+    DEFORMATION=('EPSI_NOEU', ),
+    VARI_INTERNE=('VARI_NOEU', ),
+)
+
+# --- Tablas de evolucion y curva caracteristica (UNITE=26) -------------------
+tab_ext = POST_RELEVE_T(ACTION=(
+    _F(OPERATION='EXTREMA', INTITULE='v1_max', RESULTAT=resu,
+       NOM_CHAM='VARI_NOEU', NOM_CMP=('V1', ), GROUP_MA=('macizo', ),
+       TOUT_ORDRE='OUI'),
+    _F(OPERATION='EXTREMA', INTITULE='v2_max', RESULTAT=resu,
+       NOM_CHAM='VARI_NOEU', NOM_CMP=('V2', ), GROUP_MA=('macizo', ),
+       TOUT_ORDRE='OUI'),
+    _F(OPERATION='EXTREMA', INTITULE='vmis_max', RESULTAT=resu,
+       NOM_CHAM='SIEQ_NOEU', NOM_CMP=('VMIS', ), GROUP_MA=('macizo', ),
+       TOUT_ORDRE='OUI'),
+))
+
+tab_nodos = POST_RELEVE_T(ACTION=(
+    _F(OPERATION='EXTRACTION', INTITULE='grc_hastial', RESULTAT=resu,
+       NOM_CHAM='DEPL', NOM_CMP=('DX', 'DY'), GROUP_NO=('hastial', ),
+       TOUT_ORDRE='OUI'),
+    _F(OPERATION='EXTRACTION', INTITULE='grc_clave', RESULTAT=resu,
+       NOM_CHAM='DEPL', NOM_CMP=('DX', 'DY'), GROUP_NO=('clave', ),
+       TOUT_ORDRE='OUI'),
+    _F(OPERATION='EXTRACTION', INTITULE='grc_solera', RESULTAT=resu,
+       NOM_CHAM='DEPL', NOM_CMP=('DX', 'DY'), GROUP_NO=('solera', ),
+       TOUT_ORDRE='OUI'),
+))
+
+IMPR_TABLE(TABLE=tab_ext, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_nodos, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+
+# --- Perfil radial final en y = 0, x en [4.0, 32.0] m (UNITE=27) -------------
+tab_perf_sig = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=1.0,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='perfil_mc_sigm',
+        TYPE='SEGMENT',
+        NB_POINTS=57,
+        COOR_ORIG=(4.0, 0.0),
+        COOR_EXTR=(32.0, 0.0),
+    ),
+)
+
+tab_perf_var = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=1.0,
+    NOM_CHAM='VARI_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='perfil_mc_vari',
+        TYPE='SEGMENT',
+        NB_POINTS=57,
+        COOR_ORIG=(4.0, 0.0),
+        COOR_EXTR=(32.0, 0.0),
+    ),
+)
+
+tab_perf_depl_fin = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=1.0,
+    NOM_CHAM='DEPL',
+    LIGN_COUPE=_F(
+        INTITULE='perf_mc_d_fin',
+        TYPE='SEGMENT',
+        NB_POINTS=57,
+        COOR_ORIG=(4.0, 0.0),
+        COOR_EXTR=(32.0, 0.0),
+    ),
+)
+
+tab_perf_depl_geo = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=0.2,
+    NOM_CHAM='DEPL',
+    LIGN_COUPE=_F(
+        INTITULE='perf_mc_d_geo',
+        TYPE='SEGMENT',
+        NB_POINTS=57,
+        COOR_ORIG=(4.0, 0.0),
+        COOR_EXTR=(32.0, 0.0),
+    ),
+)
+
+IMPR_TABLE(
+    TABLE=tab_perf_sig,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'SIXX', 'SIYY', 'SIZZ'),
+)
+IMPR_TABLE(
+    TABLE=tab_perf_var,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'V1', 'V2', 'V3'),
+)
+IMPR_TABLE(
+    TABLE=tab_perf_depl_fin,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'DX', 'DY'),
+)
+IMPR_TABLE(
+    TABLE=tab_perf_depl_geo,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'DX', 'DY'),
+)
+
+# --- Exportacion MED para ParaVis (UNITE=80) ---------------------------------
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=_F(
+        RESULTAT=resu,
+        TOUT_CHAM='OUI',
+        TOUT_ORDRE='OUI',
+        IMPR_NOM_VARI='NON',
+    ),
+)
+
+FIN()

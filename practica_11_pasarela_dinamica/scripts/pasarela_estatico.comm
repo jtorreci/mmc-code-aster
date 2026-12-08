@@ -1,0 +1,232 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+"""Practica 11: Pasarela peatonal mixta - Etapa 2 (estatico lineal).
+
+Ficha de la corrida
+-------------------
+- Practica: P11, pasarela peatonal mixta de luz L = 32.0 m y anchura W = 3.0 m
+  formada por losa de hormigon (DKT, h = 0.14 m) y dos vigas armadas metalicas
+  doble T en los bordes longitudinales (POU_D_T, H = 1.15 m).
+- Etapa:    2, analisis estatico lineal (MECA_STATIQUE) sin TMD bajo
+  (a) sobrecarga peatonal uniforme q_sc = 4.0 kN/m2 (comprobacion de flecha
+  ELS w_sc < L/500 = 64.0 mm) y (b) peso propio + sobrecarga peatonal
+  (equilibrio global de reacciones y momento flector en vigas).
+- Version:  Code_Aster v16.5.
+- Entrada:  UNITE=20 -> Mesh1_pasarela.med (generada por pasarela_geom_smesh.py).
+- Salidas:  UNITE=26 -> resultados_pasarela_estatico.csv (flechas en centro de
+  vano, extremos en tablero, reacciones verticales y momento flector en vigas);
+  UNITE=80 -> pasarela_estatico.rmed (campo completo del caso peso propio +
+  sobrecarga para ParaVis).
+
+Unidades SI:
+- Hormigon (tablero): E_c = 30.0e9 Pa, nu_c = 0.20, rho_c = 2500.0 kg/m3,
+  h = 0.14 m (m_losa = 1050.0 kg/m).
+- Acero S355 (vigas): E_s = 210.0e9 Pa, nu_s = 0.30, rho_s = 7850.0 kg/m3,
+  A = 2.920000e-02 m2, IY = 6.394333e-03 m4, IZ = 1.366917e-04 m4,
+  JX = 3.966933e-06 m4, AY = 2.190000, AZ = 2.212121.
+- Gravedad g = 9.81 m/s2 segun (0, 0, -1); sobrecarga q_sc = -4000.0 N/m2.
+"""
+
+DEBUT()
+
+# --- Lectura de malla y definicion del modelo hibrido DKT + POU_D_T ----------
+mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+modelo = AFFE_MODELE(
+    MAILLAGE=mail,
+    AFFE=(
+        _F(GROUP_MA='tablero', PHENOMENE='MECANIQUE', MODELISATION='DKT'),
+        _F(GROUP_MA='vigas', PHENOMENE='MECANIQUE', MODELISATION='POU_D_T'),
+    ),
+)
+
+# --- Materiales (unidades SI) ------------------------------------------------
+horm = DEFI_MATERIAU(ELAS=_F(E=30.0e9, NU=0.20, RHO=2500.0))
+acero = DEFI_MATERIAU(ELAS=_F(E=210.0e9, NU=0.30, RHO=7850.0))
+
+mater = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=modelo,
+    AFFE=(
+        _F(GROUP_MA='tablero', MATER=horm),
+        _F(GROUP_MA='vigas', MATER=acero),
+    ),
+)
+
+# --- Caracteristicas de lamina (DKT) y vigas de Timoshenko (POU_D_T) ---------
+cara = AFFE_CARA_ELEM(
+    MODELE=modelo,
+    COQUE=_F(
+        GROUP_MA='tablero',
+        EPAIS=0.14,
+        VECTEUR=(1.0, 0.0, 0.0),
+    ),
+    POUTRE=_F(
+        GROUP_MA='vigas',
+        SECTION='GENERALE',
+        CARA=('A', 'IY', 'IZ', 'AY', 'AZ', 'JX'),
+        VALE=(
+            2.920000e-02,
+            6.394333e-03,
+            1.366917e-04,
+            2.190000,
+            2.212121,
+            3.966933e-06,
+        ),
+    ),
+    ORIENTATION=_F(
+        GROUP_MA='vigas',
+        CARA='VECT_Y',
+        VALE=(0.0, 1.0, 0.0),
+    ),
+)
+
+# --- Condiciones de contorno simplemente apoyadas y cargas -------------------
+bc = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    DDL_IMPO=(
+        _F(GROUP_NO='apoyo_izq', DX=0.0, DY=0.0, DZ=0.0),
+        _F(GROUP_NO='apoyo_der', DY=0.0, DZ=0.0),
+    ),
+)
+
+peso = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    PESANTEUR=_F(
+        GROUP_MA=('tablero', 'vigas'),
+        GRAVITE=9.81,
+        DIRECTION=(0.0, 0.0, -1.0),
+    ),
+)
+
+sobrecarga = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    FORCE_COQUE=_F(GROUP_MA='tablero', FZ=-4000.0),
+)
+
+# --- Caso 1: solo sobrecarga peatonal (verificacion de flecha ELS L/500) -----
+resu_sc = MECA_STATIQUE(
+    MODELE=modelo,
+    CHAM_MATER=mater,
+    CARA_ELEM=cara,
+    EXCIT=(
+        _F(CHARGE=bc),
+        _F(CHARGE=sobrecarga),
+    ),
+)
+
+# --- Caso 2: peso propio + sobrecarga peatonal (estado estatico completo) ----
+resu_tot = MECA_STATIQUE(
+    MODELE=modelo,
+    CHAM_MATER=mater,
+    CARA_ELEM=cara,
+    EXCIT=(
+        _F(CHARGE=bc),
+        _F(CHARGE=peso),
+        _F(CHARGE=sobrecarga),
+    ),
+)
+
+resu_tot = CALC_CHAMP(
+    reuse=resu_tot,
+    RESULTAT=resu_tot,
+    CONTRAINTE=('EFGE_ELNO', 'EFGE_NOEU'),
+    FORCE=('REAC_NODA', ),
+)
+
+# --- Extraccion de tablas resumen en UNITE=26 --------------------------------
+tab_flecha = POST_RELEVE_T(
+    ACTION=(
+        _F(
+            OPERATION='EXTRACTION',
+            INTITULE='centro_sc',
+            RESULTAT=resu_sc,
+            NOM_CHAM='DEPL',
+            NOM_CMP=('DZ', ),
+            GROUP_NO=('centro', ),
+            TOUT_ORDRE='OUI',
+        ),
+        _F(
+            OPERATION='EXTRACTION',
+            INTITULE='centro_tot',
+            RESULTAT=resu_tot,
+            NOM_CHAM='DEPL',
+            NOM_CMP=('DZ', ),
+            GROUP_NO=('centro', ),
+            TOUT_ORDRE='OUI',
+        ),
+    )
+)
+
+tab_ext = POST_RELEVE_T(
+    ACTION=(
+        _F(
+            OPERATION='EXTREMA',
+            INTITULE='dz_ext_sc',
+            RESULTAT=resu_sc,
+            NOM_CHAM='DEPL',
+            NOM_CMP=('DZ', ),
+            GROUP_MA=('tablero', ),
+            TOUT_ORDRE='OUI',
+        ),
+        _F(
+            OPERATION='EXTREMA',
+            INTITULE='dz_ext_tot',
+            RESULTAT=resu_tot,
+            NOM_CHAM='DEPL',
+            NOM_CMP=('DZ', ),
+            GROUP_MA=('tablero', ),
+            TOUT_ORDRE='OUI',
+        ),
+        _F(
+            OPERATION='EXTREMA',
+            INTITULE='mfy_vigas_tot',
+            RESULTAT=resu_tot,
+            NOM_CHAM='EFGE_NOEU',
+            NOM_CMP=('MFY', ),
+            GROUP_MA=('vigas', ),
+            TOUT_ORDRE='OUI',
+        ),
+    )
+)
+
+tab_reac = POST_RELEVE_T(
+    ACTION=(
+        _F(
+            OPERATION='EXTRACTION',
+            INTITULE='reac_izq_tot',
+            RESULTAT=resu_tot,
+            NOM_CHAM='REAC_NODA',
+            RESULTANTE=('DZ', ),
+            GROUP_NO=('apoyo_izq', ),
+            TOUT_ORDRE='OUI',
+        ),
+        _F(
+            OPERATION='EXTRACTION',
+            INTITULE='reac_der_tot',
+            RESULTAT=resu_tot,
+            NOM_CHAM='REAC_NODA',
+            RESULTANTE=('DZ', ),
+            GROUP_NO=('apoyo_der', ),
+            TOUT_ORDRE='OUI',
+        ),
+    )
+)
+
+IMPR_TABLE(TABLE=tab_flecha, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_ext, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_reac, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+
+# --- Exportacion de campos 3D a formato MED (UNITE=80) -----------------------
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=_F(
+        RESULTAT=resu_tot,
+        NOM_CHAM=('DEPL', 'EFGE_NOEU', 'REAC_NODA'),
+        TOUT_ORDRE='OUI',
+    ),
+)
+
+FIN()

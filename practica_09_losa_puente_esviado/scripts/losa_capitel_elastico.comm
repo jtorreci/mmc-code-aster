@@ -1,0 +1,250 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+"""Practica 9: losa de puente esviado sobre pilares (placas DKT).
+
+Ficha de la corrida
+-------------------
+- Etapa:    3b, modelo completo lineal con capitel elastico: cada parche
+            pad_i1..pad_d3 (0.80 x 0.80 m) apoya sobre muelles verticales
+            DIS_T repartidos en todos sus nodos, con rigidez total igual a la
+            rigidez axil de la pila. Se compara con la Etapa 3 (capitel
+            rigido LIAISON_SOLIDE), cuyo parche infinitamente rigido traslada
+            la singularidad a sus esquinas en vez de eliminarla.
+- Pila:     hormigon C30/37, seccion 0.80 x 0.80 m, altura H_pila = 6.0 m
+            (valor docente adoptado): K_pila = E*A/H = 32e9*0.64/6.0
+            = 3.413e9 N/m por apoyo, repartida a partes iguales entre los
+            nodos de cada parche.
+- Apoyos:   bilaterales (los muelles trabajan a traccion y compresion), como
+            en la Etapa 3: las reacciones negativas en ap_i2 y ap_d2 se
+            mantienen y las trata la Etapa 4 unilateral.
+- Version:  Code_Aster v16.5.
+- Entrada:  UNITE=20 -> Mesh1_losa_fina.med.
+- Salidas:  UNITE=26 -> resultados_capitel_elastico.csv;
+            UNITE=27 -> perfil_diagonal_capitel_elastico.csv (corte
+            MACR_LIGN_COUPE entre ap_i3 y ap_d1, 41 puntos);
+            UNITE=80 -> losa_capitel_elastico.rmed.
+"""
+
+DEBUT()
+
+# --- Malla fina y modelo de placa DKT ----------------------------------------
+mail0 = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+PADS = ('i1', 'i2', 'i3', 'd1', 'd2', 'd3')
+
+# Un elemento POI1 por nodo de cada parche: soporte de los muelles DIS_T.
+mail = CREA_MAILLAGE(
+    MAILLAGE=mail0,
+    CREA_POI1=tuple(
+        _F(NOM_GROUP_MA='m_pad_' + p, GROUP_NO='npad_' + p) for p in PADS
+    ),
+)
+
+modelo = AFFE_MODELE(
+    MAILLAGE=mail,
+    AFFE=(
+        _F(GROUP_MA='losa', PHENOMENE='MECANIQUE', MODELISATION='DKT'),
+        _F(GROUP_MA=tuple('m_pad_' + p for p in PADS),
+           PHENOMENE='MECANIQUE', MODELISATION='DIS_T'),
+    ),
+)
+
+# --- Rigidez axil de la pila repartida sobre el parche ------------------------
+E_PILA = 32.0e9            # Pa, hormigon C30/37
+A_PILA = 0.80 * 0.80       # m2, seccion de la pila = huella del capitel
+H_PILA = 6.0               # m, altura de pila adoptada
+K_PILA = E_PILA * A_PILA / H_PILA   # 3.413e9 N/m por apoyo
+
+muelles = []
+for p in PADS:
+    n_nodos = len(mail.getNodes('npad_' + p))
+    muelles.append(_F(GROUP_MA='m_pad_' + p, CARA='K_T_D_N',
+                      VALE=(0.0, 0.0, K_PILA / n_nodos)))
+
+cara = AFFE_CARA_ELEM(
+    MODELE=modelo,
+    COQUE=_F(GROUP_MA='losa', EPAIS=0.65, ANGL_REP=(0.0, 0.0)),
+    DISCRET=tuple(muelles),
+)
+
+# --- Material: hormigon C30/37 -----------------------------------------------
+horm = DEFI_MATERIAU(ELAS=_F(E=32.0e9, NU=0.20, RHO=2500.0))
+
+mater = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=modelo,
+    AFFE=_F(GROUP_MA='losa', MATER=horm),
+)
+
+# --- Condiciones de contorno: solo estabilidad en el plano XY ---------------
+# El apoyo vertical lo dan los muelles del parche; no hay DZ = 0 ni solido
+# rigido. Se bloquean los movimientos de solido rigido en el plano XY en los
+# apoyos obtusos comprimidos ap_i3 y ap_d1, como en las demas etapas.
+bc = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    DDL_IMPO=(
+        _F(GROUP_NO='ap_i3', DX=0.0, DY=0.0),
+        _F(GROUP_NO='ap_d1', DY=0.0),
+    ),
+)
+
+peso = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    PESANTEUR=_F(GROUP_MA='losa', GRAVITE=9.81, DIRECTION=(0.0, 0.0, -1.0)),
+)
+
+trafico = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    FORCE_COQUE=_F(GROUP_MA='losa', FZ=-15.0e3),
+)
+
+# --- Resolucion elastica lineal ----------------------------------------------
+resu = MECA_STATIQUE(
+    MODELE=modelo,
+    CHAM_MATER=mater,
+    CARA_ELEM=cara,
+    EXCIT=(
+        _F(CHARGE=bc),
+        _F(CHARGE=peso),
+        _F(CHARGE=trafico),
+    ),
+)
+
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    GROUP_MA='losa',
+    CONTRAINTE=('EFGE_ELNO', 'EFGE_NOEU'),
+)
+
+# REAC_NODA restringido a la losa: en los nodos del parche es la fuerza que
+# los muelles ejercen sobre la placa, es decir, la reaccion del apoyo.
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    GROUP_MA='losa',
+    FORCE=('REAC_NODA',),
+)
+
+# --- Tablas CSV en UNITE=26 --------------------------------------------------
+# La reaccion vertical de cada apoyo es la resultante de REAC_NODA (calculado
+# solo sobre la losa) en el grupo de nodos del parche.
+tab_reac = POST_RELEVE_T(
+    ACTION=(
+        _F(OPERATION='EXTRACTION', INTITULE='reac_i1', RESULTAT=resu,
+           NOM_CHAM='REAC_NODA', GROUP_NO='npad_i1', RESULTANTE=('DZ',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='reac_i2', RESULTAT=resu,
+           NOM_CHAM='REAC_NODA', GROUP_NO='npad_i2', RESULTANTE=('DZ',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='reac_i3', RESULTAT=resu,
+           NOM_CHAM='REAC_NODA', GROUP_NO='npad_i3', RESULTANTE=('DZ',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='reac_d1', RESULTAT=resu,
+           NOM_CHAM='REAC_NODA', GROUP_NO='npad_d1', RESULTANTE=('DZ',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='reac_d2', RESULTAT=resu,
+           NOM_CHAM='REAC_NODA', GROUP_NO='npad_d2', RESULTANTE=('DZ',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='reac_d3', RESULTAT=resu,
+           NOM_CHAM='REAC_NODA', GROUP_NO='npad_d3', RESULTANTE=('DZ',),
+           TOUT_ORDRE='OUI'),
+    )
+)
+
+tab_depl = POST_RELEVE_T(
+    ACTION=(
+        _F(OPERATION='EXTRACTION', INTITULE='dz_centro', RESULTAT=resu,
+           NOM_CHAM='DEPL', GROUP_NO='centro', NOM_CMP=('DZ',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='dz_ap_i1', RESULTAT=resu,
+           NOM_CHAM='DEPL', GROUP_NO='ap_i1', NOM_CMP=('DZ',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='dz_ap_i2', RESULTAT=resu,
+           NOM_CHAM='DEPL', GROUP_NO='ap_i2', NOM_CMP=('DZ',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='dz_ap_i3', RESULTAT=resu,
+           NOM_CHAM='DEPL', GROUP_NO='ap_i3', NOM_CMP=('DZ',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='dz_ap_d1', RESULTAT=resu,
+           NOM_CHAM='DEPL', GROUP_NO='ap_d1', NOM_CMP=('DZ',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='dz_ap_d2', RESULTAT=resu,
+           NOM_CHAM='DEPL', GROUP_NO='ap_d2', NOM_CMP=('DZ',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='dz_ap_d3', RESULTAT=resu,
+           NOM_CHAM='DEPL', GROUP_NO='ap_d3', NOM_CMP=('DZ',),
+           TOUT_ORDRE='OUI'),
+    )
+)
+
+tab_ext = POST_RELEVE_T(
+    ACTION=(
+        _F(OPERATION='EXTREMA', INTITULE='mxx_ext', RESULTAT=resu,
+           NOM_CHAM='EFGE_NOEU', NOM_CMP=('MXX',), GROUP_MA=('losa',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTREMA', INTITULE='myy_ext', RESULTAT=resu,
+           NOM_CHAM='EFGE_NOEU', NOM_CMP=('MYY',), GROUP_MA=('losa',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTREMA', INTITULE='mxy_ext', RESULTAT=resu,
+           NOM_CHAM='EFGE_NOEU', NOM_CMP=('MXY',), GROUP_MA=('losa',),
+           TOUT_ORDRE='OUI'),
+    )
+)
+
+tab_mom_loc = POST_RELEVE_T(
+    ACTION=(
+        _F(OPERATION='EXTRACTION', INTITULE='mom_centro', RESULTAT=resu,
+           NOM_CHAM='EFGE_NOEU', GROUP_NO='centro',
+           NOM_CMP=('MXX', 'MYY', 'MXY'), TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='mom_ap_i3', RESULTAT=resu,
+           NOM_CHAM='EFGE_NOEU', GROUP_NO='ap_i3',
+           NOM_CMP=('MXX', 'MYY', 'MXY'), TOUT_ORDRE='OUI'),
+    )
+)
+
+IMPR_TABLE(TABLE=tab_reac, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_depl, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_ext, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_mom_loc, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+
+# --- Perfil MACR_LIGN_COUPE a lo largo de la diagonal obtusa (UNITE=27) ------
+# Segmento recto desde ap_i3 (6.693247, 7.5, 0.0) hasta ap_d1 (17.697749, 2.5, 0.0),
+# longitud L_diag = 12.0871 m, pasando exactamente por el centro del vano.
+tab_diag = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    NUME_ORDRE=1,
+    NOM_CHAM='EFGE_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='diag_obtusa_cap_el',
+        TYPE='SEGMENT',
+        NB_POINTS=41,
+        COOR_ORIG=(6.693247, 7.5, 0.0),
+        COOR_EXTR=(17.697749, 2.5, 0.0),
+    ),
+)
+
+IMPR_TABLE(
+    TABLE=tab_diag,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=(
+        'INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y',
+        'MXX', 'MYY', 'MXY', 'QX', 'QY',
+    ),
+)
+
+# --- Campos MED para ParaVis en UNITE=80 -------------------------------------
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=_F(
+        RESULTAT=resu,
+        NOM_CHAM=('DEPL', 'EFGE_NOEU', 'REAC_NODA'),
+        TOUT_ORDRE='OUI',
+    ),
+)
+
+FIN()

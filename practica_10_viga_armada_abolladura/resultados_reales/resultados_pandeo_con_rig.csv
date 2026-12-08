@@ -1,0 +1,66 @@
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000044 CALCULE LE 08/12/2026 A 07:23:59 DE TYPE        
+#TABLE_SDASTER                                                                   
+NUME_ORDRE,NUME_MODE,CHAR_CRIT
+           1,           1,-1.98926E+00
+           2,           2, 1.65792E+00
+           3,           3, 1.67752E+00
+           4,           4, 1.74506E+00
+           5,           5, 1.78052E+00
+           6,           6, 1.83375E+00
+           7,           7, 1.83616E+00
+           8,           8, 1.98968E+00
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000045 CALCULE LE 08/12/2026 A 07:23:59 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,NOEUD,RESU,NOM_CHAM,NUME_ORDRE,ABSC_CURV,COOR_X,COOR_Y,COOR_Z,DX,DY,DZ,NUME_MODE
+dz_alma_ctrl_mod,N973    ,00000043,DEPL            ,           1, 0.00000E+00, 2.25000E+00, 0.00000E+00, 0.00000E+00,-5.43086E-17, 6.92752E-17, 8.70221E-01,           1
+dz_alma_ctrl_mod,N973    ,00000043,DEPL            ,           2, 0.00000E+00, 2.25000E+00, 0.00000E+00, 0.00000E+00, 8.35401E-17,-6.16607E-17, 9.53880E-01,           2
+dz_alma_ctrl_mod,N973    ,00000043,DEPL            ,           3, 0.00000E+00, 2.25000E+00, 0.00000E+00, 0.00000E+00, 1.37870E-16,-1.09227E-16, 9.39674E-01,           3
+dz_alma_ctrl_mod,N973    ,00000043,DEPL            ,           4, 0.00000E+00, 2.25000E+00, 0.00000E+00, 0.00000E+00, 2.86555E-17,-1.49875E-16, 4.09948E-01,           4
+dz_alma_ctrl_mod,N973    ,00000043,DEPL            ,           5, 0.00000E+00, 2.25000E+00, 0.00000E+00, 0.00000E+00, 1.50021E-16,-6.04527E-16, 3.41077E-01,           5
+dz_alma_ctrl_mod,N973    ,00000043,DEPL            ,           6, 0.00000E+00, 2.25000E+00, 0.00000E+00, 0.00000E+00, 2.09055E-16,-3.00219E-16, 8.60444E-03,           6
+dz_alma_ctrl_mod,N973    ,00000043,DEPL            ,           7, 0.00000E+00, 2.25000E+00, 0.00000E+00, 0.00000E+00, 1.03301E-17,-3.53460E-17, 2.34958E-02,           7
+dz_alma_ctrl_mod,N973    ,00000043,DEPL            ,           8, 0.00000E+00, 2.25000E+00, 0.00000E+00, 0.00000E+00, 9.66852E-17,-2.25934E-16,-2.01210E-02,           8
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000046 CALCULE LE 08/12/2026 A 07:23:59 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,RESU,NOM_CHAM,NUME_ORDRE,EXTREMA,NOEUD,CMP,VALE,NUME_MODE
+dz_alma_ext_mod ,00000043,DEPL            ,           1,MAX     ,N986    ,DZ      , 1.00000E+00,           1
+dz_alma_ext_mod ,00000043,DEPL            ,           1,MIN     ,N1215   ,DZ      ,-9.15785E-01,           1
+dz_alma_ext_mod ,00000043,DEPL            ,           1,MAXI_ABS,N986    ,DZ      , 1.00000E+00,           1
+dz_alma_ext_mod ,00000043,DEPL            ,           1,MINI_ABS,N1      ,DZ      , 0.00000E+00,           1
+dz_alma_ext_mod ,00000043,DEPL            ,           2,MAX     ,N957    ,DZ      , 1.00000E+00,           2
+dz_alma_ext_mod ,00000043,DEPL            ,           2,MIN     ,N1184   ,DZ      ,-9.68669E-01,           2
+dz_alma_ext_mod ,00000043,DEPL            ,           2,MAXI_ABS,N957    ,DZ      , 1.00000E+00,           2
+dz_alma_ext_mod ,00000043,DEPL            ,           2,MINI_ABS,N1      ,DZ      , 0.00000E+00,           2
+dz_alma_ext_mod ,00000043,DEPL            ,           3,MAX     ,N1184   ,DZ      , 1.00000E+00,           3
+dz_alma_ext_mod ,00000043,DEPL            ,           3,MIN     ,N1134   ,DZ      ,-3.29098E-01,           3
+dz_alma_ext_mod ,00000043,DEPL            ,           3,MAXI_ABS,N1184   ,DZ      , 1.00000E+00,           3
+dz_alma_ext_mod ,00000043,DEPL            ,           3,MINI_ABS,N1      ,DZ      , 0.00000E+00,           3
+dz_alma_ext_mod ,00000043,DEPL            ,           4,MAX     ,N945    ,DZ      , 1.00000E+00,           4
+dz_alma_ext_mod ,00000043,DEPL            ,           4,MIN     ,N1166   ,DZ      ,-9.97273E-01,           4
+dz_alma_ext_mod ,00000043,DEPL            ,           4,MAXI_ABS,N945    ,DZ      , 1.00000E+00,           4
+dz_alma_ext_mod ,00000043,DEPL            ,           4,MINI_ABS,N1      ,DZ      , 0.00000E+00,           4
+dz_alma_ext_mod ,00000043,DEPL            ,           5,MAX     ,N945    ,DZ      , 1.00000E+00,           5
+dz_alma_ext_mod ,00000043,DEPL            ,           5,MIN     ,N969    ,DZ      ,-4.01916E-01,           5
+dz_alma_ext_mod ,00000043,DEPL            ,           5,MAXI_ABS,N945    ,DZ      , 1.00000E+00,           5
+dz_alma_ext_mod ,00000043,DEPL            ,           5,MINI_ABS,N1      ,DZ      , 0.00000E+00,           5
+dz_alma_ext_mod ,00000043,DEPL            ,           6,MAX     ,N1424   ,DZ      , 1.00000E+00,           6
+dz_alma_ext_mod ,00000043,DEPL            ,           6,MIN     ,N1359   ,DZ      ,-1.69797E-01,           6
+dz_alma_ext_mod ,00000043,DEPL            ,           6,MAXI_ABS,N1424   ,DZ      , 1.00000E+00,           6
+dz_alma_ext_mod ,00000043,DEPL            ,           6,MINI_ABS,N1      ,DZ      , 0.00000E+00,           6
+dz_alma_ext_mod ,00000043,DEPL            ,           7,MAX     ,N747    ,DZ      , 1.00000E+00,           7
+dz_alma_ext_mod ,00000043,DEPL            ,           7,MIN     ,N1424   ,DZ      ,-5.55179E-01,           7
+dz_alma_ext_mod ,00000043,DEPL            ,           7,MAXI_ABS,N747    ,DZ      , 1.00000E+00,           7
+dz_alma_ext_mod ,00000043,DEPL            ,           7,MINI_ABS,N1      ,DZ      , 0.00000E+00,           7
+dz_alma_ext_mod ,00000043,DEPL            ,           8,MAX     ,N720    ,DZ      , 1.00000E+00,           8
+dz_alma_ext_mod ,00000043,DEPL            ,           8,MIN     ,N775    ,DZ      ,-7.63479E-01,           8
+dz_alma_ext_mod ,00000043,DEPL            ,           8,MAXI_ABS,N720    ,DZ      , 1.00000E+00,           8
+dz_alma_ext_mod ,00000043,DEPL            ,           8,MINI_ABS,N1      ,DZ      , 0.00000E+00,           8
+

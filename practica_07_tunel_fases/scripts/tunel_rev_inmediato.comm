@@ -1,0 +1,340 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+"""Practica 7 MMC: tunel con revestimiento inmediato (etapa 3, lambda_0 = 0).
+
+Ficha de la corrida
+-------------------
+- Practica: P07, tunel excavado por fases en macizo rocoso (D_PLAN, simetria x >= 0).
+- Etapa:    3 (referencia diagnostica), instalacion inmediata del revestimiento
+            de hormigon proyectado (e = 0.30 m, Ec = 25 GPa) al inicio de la
+            excavacion (lambda_0 = 0.00, desconfinamiento previo nulo).
+            Estrategia bifasica sobre la malla conforme Mesh1_tunel_con_rev.med:
+            - Fase 1 (t en [0.0, 0.2]): inicializacion geoestatica hidrostatica
+              (p0 = 3.0 MPa exterior e interior) con revestimiento ficticio muy
+              blando (E_blando = 1.0e3 Pa), dejando el macizo a -3.0 MPa y el
+              anillo practicamente libre de tensiones;
+            - Fase 2 (t en [0.2, 1.0]): activacion del hormigon proyectado real
+              (Ec = 25.0 GPa) sin deformacion previa (ETAT_INIT con SIGM y VARI
+              sin DEPL) mientras la presion interna desciende de 3.0 MPa a 0.
+            Resultado analitico: p_eq = 1.691 MPa (56.4% de p0), convergencia
+            u_eq = 3.27 mm, axil circunferencial N = 6.76 MN/m y tension media
+            en el revestimiento sigma_theta = 22.54 MPa (23.42 MPa en intrados),
+            valor excesivo para hormigon proyectado a edad temprana.
+- Version:  Code_Aster v16.5 (DEBUT() / FIN(), sin DEFI_FICHIER).
+- Entrada:  UNITE=20 -> Mesh1_tunel_con_rev.med.
+- Salidas:  UNITE=26 -> resultados_rev_inmediato.csv (extremos en revestimiento
+            y macizo, y evolucion de convergencia en hastial, clave y solera);
+            UNITE=27 -> perfil_radial_rev_inmediato.csv (perfiles radiales en
+            y = 0 por separado en revestimiento y macizo sin mezcla nodal);
+            UNITE=80 -> tunel_rev_inmediato.rmed (con IMPR_NOM_VARI='NON').
+"""
+
+DEBUT()
+
+# --- Malla conforme bimaterial y orientacion de fronteras --------------------
+mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+# contorno_tunel es interfaz interna entre macizo y revestimiento: se indica
+# GROUP_MA_INTERNE='macizo' para orientar la normal saliente desde el macizo
+# hacia la cavidad, garantizando que PRES > 0 confine el macizo.
+mail = MODI_MAILLAGE(
+    reuse=mail,
+    MAILLAGE=mail,
+    ORIE_PEAU=(
+        _F(GROUP_MA_PEAU='borde_ext'),
+        _F(GROUP_MA_PEAU='contorno_tunel', GROUP_MA_INTERNE='macizo'),
+    ),
+)
+
+modelo = AFFE_MODELE(
+    MAILLAGE=mail,
+    AFFE=_F(TOUT='OUI', PHENOMENE='MECANIQUE', MODELISATION='D_PLAN'),
+)
+
+# --- Materiales: macizo MC, revestimiento ficticio blando y hormigon real ----
+roca_mc = DEFI_MATERIAU(
+    ELAS=_F(E=2.0e9, NU=0.25, ALPHA=0.0),
+    MOHR_COULOMB=_F(COHESION=0.45e6, PHI=30.0, ANGDIL=10.0),
+)
+
+rev_blando = DEFI_MATERIAU(
+    ELAS=_F(E=1.0e3, NU=0.20, ALPHA=0.0),
+)
+
+rev_horm = DEFI_MATERIAU(
+    ELAS=_F(E=25.0e9, NU=0.20, ALPHA=0.0),
+)
+
+mater_f1 = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=modelo,
+    AFFE=(
+        _F(GROUP_MA='macizo', MATER=roca_mc),
+        _F(GROUP_MA='revestimiento', MATER=rev_blando),
+    ),
+)
+
+mater_f2 = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=modelo,
+    AFFE=(
+        _F(GROUP_MA='macizo', MATER=roca_mc),
+        _F(GROUP_MA='revestimiento', MATER=rev_horm),
+    ),
+)
+
+# --- Condiciones de contorno y cargas ----------------------------------------
+bc_cin = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    DDL_IMPO=(
+        _F(GROUP_MA='simetria', DX=0.0),
+        _F(GROUP_NO='hastial', DY=0.0),
+    ),
+)
+
+ch_ext = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    PRES_REP=_F(GROUP_MA='borde_ext', PRES=3.0e6),
+)
+
+ch_int = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    PRES_REP=_F(GROUP_MA='contorno_tunel', PRES=3.0e6),
+    VERI_NORM='NON',
+)
+
+rampa_ext = DEFI_FONCTION(
+    NOM_PARA='INST',
+    VALE=(0.0, 0.0, 0.2, 1.0, 1.0, 1.0),
+)
+
+rampa_int = DEFI_FONCTION(
+    NOM_PARA='INST',
+    VALE=(0.0, 0.0, 0.2, 1.0, 1.0, 0.0),
+)
+
+# --- FASE 1 (t en [0.0, 0.2]): equilibrio geoestatico previo -----------------
+inst_f1 = DEFI_LIST_REEL(
+    DEBUT=0.0,
+    INTERVALLE=_F(JUSQU_A=0.2, NOMBRE=2),
+)
+
+linst_f1 = DEFI_LIST_INST(
+    DEFI_LIST=_F(LIST_INST=inst_f1, PAS_MINI=1.0e-5, PAS_MAXI=0.10),
+    METHODE='AUTO',
+    ECHEC=_F(
+        EVENEMENT='ERREUR',
+        ACTION='DECOUPE',
+        SUBD_METHODE='MANUEL',
+        SUBD_PAS=4,
+        SUBD_NIVEAU=5,
+    ),
+)
+
+res_f1 = STAT_NON_LINE(
+    MODELE=modelo,
+    CHAM_MATER=mater_f1,
+    EXCIT=(
+        _F(CHARGE=bc_cin),
+        _F(CHARGE=ch_ext, FONC_MULT=rampa_ext),
+        _F(CHARGE=ch_int, FONC_MULT=rampa_int),
+    ),
+    INCREMENT=_F(LIST_INST=linst_f1),
+    COMPORTEMENT=(
+        _F(GROUP_MA='macizo', RELATION='MOHR_COULOMB', DEFORMATION='PETIT'),
+        _F(GROUP_MA='revestimiento', RELATION='ELAS', DEFORMATION='PETIT'),
+    ),
+    NEWTON=_F(MATRICE='TANGENTE', REAC_ITER=1),
+    CONVERGENCE=_F(RESI_GLOB_RELA=1.0e-6, ITER_GLOB_MAXI=30),
+)
+
+# Extraccion del estado tensional y variables internas al final de la Fase 1
+sig_f1 = CREA_CHAMP(
+    TYPE_CHAM='ELGA_SIEF_R',
+    OPERATION='EXTR',
+    RESULTAT=res_f1,
+    NOM_CHAM='SIEF_ELGA',
+    INST=0.2,
+)
+
+var_f1 = CREA_CHAMP(
+    TYPE_CHAM='ELGA_VARI_R',
+    OPERATION='EXTR',
+    RESULTAT=res_f1,
+    NOM_CHAM='VARI_ELGA',
+    INST=0.2,
+)
+
+# --- FASE 2 (t en [0.2, 1.0]): activacion inmediata del hormigon proyectado --
+inst_f2 = DEFI_LIST_REEL(
+    DEBUT=0.2,
+    INTERVALLE=_F(JUSQU_A=1.0, NOMBRE=16),
+)
+
+linst_f2 = DEFI_LIST_INST(
+    DEFI_LIST=_F(LIST_INST=inst_f2, PAS_MINI=1.0e-5, PAS_MAXI=0.05),
+    METHODE='AUTO',
+    ECHEC=_F(
+        EVENEMENT='ERREUR',
+        ACTION='DECOUPE',
+        SUBD_METHODE='MANUEL',
+        SUBD_PAS=4,
+        SUBD_NIVEAU=6,
+    ),
+)
+
+# Al pasar SIGM y VARI sin DEPL en ETAT_INIT, la Fase 2 arranca con
+# desplazamiento incremental nulo: el revestimiento trabaja exclusivamente con
+# la convergencia producida tras su colocacion (lambda_0 = 0.00).
+res_f2 = STAT_NON_LINE(
+    MODELE=modelo,
+    CHAM_MATER=mater_f2,
+    EXCIT=(
+        _F(CHARGE=bc_cin),
+        _F(CHARGE=ch_ext, FONC_MULT=rampa_ext),
+        _F(CHARGE=ch_int, FONC_MULT=rampa_int),
+    ),
+    ETAT_INIT=_F(SIGM=sig_f1, VARI=var_f1),
+    INCREMENT=_F(LIST_INST=linst_f2),
+    COMPORTEMENT=(
+        _F(GROUP_MA='macizo', RELATION='MOHR_COULOMB', DEFORMATION='PETIT'),
+        _F(GROUP_MA='revestimiento', RELATION='ELAS', DEFORMATION='PETIT'),
+    ),
+    NEWTON=_F(MATRICE='TANGENTE', REAC_ITER=1),
+    CONVERGENCE=_F(RESI_GLOB_RELA=1.0e-6, ITER_GLOB_MAXI=40),
+)
+
+# Campos globales para ParaVis y campos separados por material para evitar
+# el promediado de SIGM_NOEU a traves de la interfaz bimaterial r = 4.0 m.
+res_f2 = CALC_CHAMP(
+    reuse=res_f2,
+    RESULTAT=res_f2,
+    CONTRAINTE=('SIGM_NOEU', ),
+    CRITERES=('SIEQ_NOEU', ),
+    DEFORMATION=('EPSI_NOEU', ),
+    VARI_INTERNE=('VARI_NOEU', ),
+)
+
+res_rev = CALC_CHAMP(
+    RESULTAT=res_f2,
+    GROUP_MA='revestimiento',
+    CONTRAINTE=('SIGM_NOEU', ),
+    CRITERES=('SIEQ_NOEU', ),
+)
+
+res_roc = CALC_CHAMP(
+    RESULTAT=res_f2,
+    GROUP_MA='macizo',
+    CONTRAINTE=('SIGM_NOEU', ),
+    VARI_INTERNE=('VARI_NOEU', ),
+)
+
+# --- Tablas de resumen (UNITE=26) --------------------------------------------
+tab_ext = POST_RELEVE_T(ACTION=(
+    _F(OPERATION='EXTREMA', INTITULE='rev_siyy', RESULTAT=res_rev,
+       NOM_CHAM='SIGM_NOEU', NOM_CMP=('SIYY', ), GROUP_MA=('revestimiento', ),
+       TOUT_ORDRE='OUI'),
+    _F(OPERATION='EXTREMA', INTITULE='rev_sixx', RESULTAT=res_rev,
+       NOM_CHAM='SIGM_NOEU', NOM_CMP=('SIXX', ), GROUP_MA=('revestimiento', ),
+       TOUT_ORDRE='OUI'),
+    _F(OPERATION='EXTREMA', INTITULE='rev_vmis', RESULTAT=res_rev,
+       NOM_CHAM='SIEQ_NOEU', NOM_CMP=('VMIS', ), GROUP_MA=('revestimiento', ),
+       TOUT_ORDRE='OUI'),
+    _F(OPERATION='EXTREMA', INTITULE='mac_v2', RESULTAT=res_roc,
+       NOM_CHAM='VARI_NOEU', NOM_CMP=('V2', ), GROUP_MA=('macizo', ),
+       TOUT_ORDRE='OUI'),
+))
+
+tab_nodos = POST_RELEVE_T(ACTION=(
+    _F(OPERATION='EXTRACTION', INTITULE='inm_hastial', RESULTAT=res_f2,
+       NOM_CHAM='DEPL', NOM_CMP=('DX', 'DY'), GROUP_NO=('hastial', ),
+       TOUT_ORDRE='OUI'),
+    _F(OPERATION='EXTRACTION', INTITULE='inm_clave', RESULTAT=res_f2,
+       NOM_CHAM='DEPL', NOM_CMP=('DX', 'DY'), GROUP_NO=('clave', ),
+       TOUT_ORDRE='OUI'),
+    _F(OPERATION='EXTRACTION', INTITULE='inm_solera', RESULTAT=res_f2,
+       NOM_CHAM='DEPL', NOM_CMP=('DX', 'DY'), GROUP_NO=('solera', ),
+       TOUT_ORDRE='OUI'),
+))
+
+IMPR_TABLE(TABLE=tab_ext, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_nodos, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+
+# --- Perfiles radiales en INST = 1.0, y = 0 (UNITE=27) -----------------------
+# Tramo 1: espesor del revestimiento x en [3.705, 3.995] m (sobre res_rev)
+tab_perf_rev = MACR_LIGN_COUPE(
+    RESULTAT=res_rev,
+    INST=1.0,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='perf_inm_rev_s',
+        TYPE='SEGMENT',
+        NB_POINTS=13,
+        COOR_ORIG=(3.705, 0.0),
+        COOR_EXTR=(3.995, 0.0),
+    ),
+)
+
+# Tramo 2: macizo rocoso x en [4.005, 31.995] m (sobre res_roc)
+tab_perf_roc_sig = MACR_LIGN_COUPE(
+    RESULTAT=res_roc,
+    INST=1.0,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='perf_inm_roc_s',
+        TYPE='SEGMENT',
+        NB_POINTS=57,
+        COOR_ORIG=(4.005, 0.0),
+        COOR_EXTR=(31.995, 0.0),
+    ),
+)
+
+tab_perf_roc_var = MACR_LIGN_COUPE(
+    RESULTAT=res_roc,
+    INST=1.0,
+    NOM_CHAM='VARI_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='perf_inm_roc_v',
+        TYPE='SEGMENT',
+        NB_POINTS=57,
+        COOR_ORIG=(4.005, 0.0),
+        COOR_EXTR=(31.995, 0.0),
+    ),
+)
+
+IMPR_TABLE(
+    TABLE=tab_perf_rev,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'SIXX', 'SIYY', 'SIZZ'),
+)
+IMPR_TABLE(
+    TABLE=tab_perf_roc_sig,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'SIXX', 'SIYY', 'SIZZ'),
+)
+IMPR_TABLE(
+    TABLE=tab_perf_roc_var,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'V1', 'V2', 'V3'),
+)
+
+# --- Exportacion MED para ParaVis (UNITE=80) ---------------------------------
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=_F(
+        RESULTAT=res_f2,
+        TOUT_CHAM='OUI',
+        TOUT_ORDRE='OUI',
+        IMPR_NOM_VARI='NON',
+    ),
+)
+
+FIN()

@@ -1,20 +1,22 @@
 # -*- coding: utf-8 -*-
-"""Práctica 1 MMC: placa rectangular con agujero circular central.
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+"""Practica 1 MMC: placa rectangular con agujero circular central.
 
 Ficha de la corrida
 -------------------
-- Práctica: P01, de la tensión plana elástica a la plasticidad de Von Mises.
+- Practica: P01, de la tension plana elastica a la plasticidad de Von Mises.
 - Etapas:   1A (placa maciza) y 1B (placa con agujero), elasticidad lineal en
-            tensión plana resuelta con MECA_STATIQUE.
-- Versión:  Code_Aster 15.x / 16.x (fichero de comandos estándar de lote).
+            tension plana resuelta con MECA_STATIQUE.
+- Version:  Code_Aster 15.x / 16.x (fichero de comandos estandar de lote).
 - Entrada:  UNITE=20, malla MED asociada por el gestor del estudio en
             AsterStudy. El mismo fichero sirve para las dos etapas sin cambiar
-            ninguna línea: 1A -> Mesh1_maciza.med, 1B -> Mesh1_agujero.med. Las
+            ninguna linea: 1A -> Mesh1_maciza.med, 1B -> Mesh1_agujero.med. Las
             dos mallas exportan los mismos grupos de malla (apoyo, punto_fijo,
-            carga; la malla con agujero añade además agujero, contorno
+            carga; la malla con agujero anade ademas agujero, contorno
             circular, que este fichero no usa), de modo que pasar de la etapa
-            1A a la 1B consiste en sustituir únicamente el fichero asociado a
-            la unidad 20: ese es el punto didáctico del enfoque command-file
+            1A a la 1B consiste en sustituir unicamente el fichero asociado a
+            la unidad 20: ese es el punto didactico del enfoque command-file
             driven.
 - Salidas:  UNITE=26 -> resultados_lineal.csv, tabla de extremos y
             desplazamiento del borde cargado en formato CSV (asociada en
@@ -34,43 +36,43 @@ DEBUT()
 # --- Modelo ------------------------------------------------------------------
 # La malla llega por la unidad 20, asociada por el gestor del estudio. Los
 # grupos que exige este fichero son apoyo (aristas de x = 0), punto_fijo (nodo
-# del vértice (0, 0, 0)) y carga (aristas de x = L); los dos scripts Salome
+# del vertice (0, 0, 0)) y carga (aristas de x = L); los dos scripts Salome
 # los exportan con esos nombres exactos.
 mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
 
-# Tensión plana C_PLAN: el espesor es unitario (t = 1 m) y no es configurable
+# Tension plana C_PLAN: el espesor es unitario (t = 1 m) y no es configurable
 # en este modelo. Con t = 1 m, la carga lineica q_x = 120.0e6 N/m sobre el
-# borde carga equivale directamente a la tensión remota sigma_0 = 120.0 MPa:
-# - Sin agujero (etapa 1A): estado uniaxial homogéneo sigma_xx = 120.0 MPa
+# borde carga equivale directamente a la tension remota sigma_0 = 120.0 MPa:
+# - Sin agujero (etapa 1A): estado uniaxial homogeneo sigma_xx = 120.0 MPa
 #   (48.0 % de sigma_y = 250 MPa), eps_xx = 571.4 ue y u_x(L) = 0.5714 mm.
-# - Con agujero (etapa 1B): sección neta sigma_net = 200.00 MPa, Ktn = 2.23568,
-#   Kt = 3.72613 y pico elástico sigma_pico,el = 447.14 MPa (1.789*sigma_y).
+# - Con agujero (etapa 1B): seccion neta sigma_net = 200.00 MPa, Ktn = 2.23568,
+#   Kt = 3.72613 y pico elastico sigma_pico,el = 447.14 MPa (1.789*sigma_y).
 #   La resultante sobre cada semiligamento vale F_semi = sigma_0*H/2 =
 #   24.00 MN/m.
 modelo = AFFE_MODELE(MAILLAGE=mail,
                      AFFE=_F(TOUT='OUI', PHENOMENE='MECANIQUE',
                              MODELISATION='C_PLAN'))
 
-# Acero elástico lineal isótropo.
+# Acero elastico lineal isotropo.
 acero = DEFI_MATERIAU(ELAS=_F(E=210.0e9, NU=0.30))
 
 mater = AFFE_MATERIAU(MAILLAGE=mail, MODELE=modelo,
                       AFFE=_F(TOUT='OUI', MATER=acero))
 
 # Condiciones de contorno de Saint-Venant. DX = 0 en todo el borde apoyo (x = 0)
-# elimina la traslación rígida en X y el giro rígido en el plano; DY = 0 en el
-# único nodo punto_fijo, el vértice (0, 0, 0), elimina la traslación rígida en
-# Y sin coartar la contracción transversal de Poisson (eps_yy = -nu*q_x/E).
-# Con q_x = 120.0e6 N/m, en la etapa 1B el pico elástico alcanza 447.14 MPa
+# elimina la traslacion rigida en X y el giro rigido en el plano; DY = 0 en el
+# unico nodo punto_fijo, el vertice (0, 0, 0), elimina la traslacion rigida en
+# Y sin coartar la contraccion transversal de Poisson (eps_yy = -nu*q_x/E).
+# Con q_x = 120.0e6 N/m, en la etapa 1B el pico elastico alcanza 447.14 MPa
 # (1.789*sigma_y) en los extremos superior e inferior del agujero (x = L/2),
 # mientras que en los flancos sobre el eje horizontal sigma_xx es nula y
-# sigma_yy alcanza compresión de módulo aproximado sigma_0 (Kirsch).
+# sigma_yy alcanza compresion de modulo aproximado sigma_0 (Kirsch).
 bc = AFFE_CHAR_MECA(MODELE=modelo,
                     DDL_IMPO=(_F(GROUP_MA='apoyo', DX=0.0),
                               _F(GROUP_NO='punto_fijo', DY=0.0)),
                     FORCE_CONTOUR=_F(GROUP_MA='carga', FX=120.0e6))
 
-# Resolución elástica lineal.
+# Resolucion elastica lineal.
 resu = MECA_STATIQUE(MODELE=modelo, CHAM_MATER=mater,
                      EXCIT=_F(CHARGE=bc))
 
@@ -87,9 +89,9 @@ resu = CALC_CHAMP(reuse=resu, RESULTAT=resu,
 # Las unidades 26 (extremos) y 27 (perfil del ligamento neto) se asocian en
 # AsterStudy o en el fichero .export (F resu <archivo.csv> R 26 / R 27).
 
-# Extremos de sigma_xx y de Von Mises en toda la placa, más extremos del
+# Extremos de sigma_xx y de Von Mises en toda la placa, mas extremos del
 # desplazamiento horizontal DX sobre el borde cargado para contrastar la
-# rigidez global elástica frente a la elastoplástica.
+# rigidez global elastica frente a la elastoplastica.
 t_sixx_max = POST_RELEVE_T(ACTION=_F(OPERATION='EXTREMA', RESULTAT=resu,
                                      TOUT='OUI', NOM_CHAM='SIGM_NOEU',
                                      NOM_CMP=('SIXX', ), INTITULE='sixx_max'))
@@ -103,7 +105,7 @@ t_dx_carga = POST_RELEVE_T(ACTION=_F(OPERATION='EXTREMA', RESULTAT=resu,
                                      GROUP_MA='carga', NOM_CHAM='DEPL',
                                      NOM_CMP=('DX', ), INTITULE='dx_carga'))
 
-# IMPR_TABLE con FORMAT='TABLEAU' y SEPARATEUR=',' produce CSV estándar
+# IMPR_TABLE con FORMAT='TABLEAU' y SEPARATEUR=',' produce CSV estandar
 # (U4.91.03): columnas INTITULE, RESU, NOM_CHAM, NUME_ORDRE, EXTREMA, NOEUD,
 # CMP y VALE.
 IMPR_TABLE(TABLE=t_sixx_max, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
@@ -118,9 +120,9 @@ IMPR_TABLE(TABLE=t_vmis_max, UNITE=6, FORMAT='TABLEAU')
 IMPR_TABLE(TABLE=t_dx_carga, UNITE=6, FORMAT='TABLEAU')
 
 # --- Perfil a lo largo del ligamento neto (x = 0.5 m, y en [0.08, 0.20] m) ---
-# Extracción de SIXX y EPXX en 25 puntos sobre el semiligamento superior para
+# Extraccion de SIXX y EPXX en 25 puntos sobre el semiligamento superior para
 # verificar el equilibrio integral int_R^(H/2) sigma_xx dy = 24.00 MN/m y
-# contrastar posteriormente la redistribución elastoplástica de tensiones.
+# contrastar posteriormente la redistribucion elastoplastica de tensiones.
 t_lig_sigm = MACR_LIGN_COUPE(
     RESULTAT=resu,
     NUME_ORDRE=1,
@@ -154,7 +156,7 @@ IMPR_TABLE(TABLE=t_lig_epsi, UNITE=27, FORMAT='TABLEAU', SEPARATEUR=',',
 
 # --- Archivo MED para ParaVis -------------------------------------------------
 # Sin MODELE=: para FORMAT='MED', IMPR_RESU toma del propio resultado la
-# información de modelo que necesita (U7.05.21).
+# informacion de modelo que necesita (U7.05.21).
 IMPR_RESU(FORMAT='MED', UNITE=80,
           RESU=_F(RESULTAT=resu, TOUT_CHAM='OUI', TOUT_ORDRE='OUI'))
 

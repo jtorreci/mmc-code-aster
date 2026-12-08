@@ -1,0 +1,51 @@
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000030 CALCULE LE 07/12/2026 A 19:42:10 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,NOEUD,RESU,NOM_CHAM,NUME_ORDRE,INST,ABSC_CURV,COOR_X,COOR_Y,COOR_Z,DY
+dy_centro       ,N2      ,00000008,DEPL            ,           1, 0.00000E+00, 0.00000E+00, 3.00000E+00, 0.00000E+00, 0.00000E+00,-3.45732E-03
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000031 CALCULE LE 07/12/2026 A 19:42:10 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,RESU,NOM_CHAM,NUME_ORDRE,INST,EXTREMA,NOEUD,CMP,VALE
+mfz_ext         ,00000008,EFGE_NOEU       ,           1, 0.00000E+00,MAX     ,N2      ,MFZ     , 3.15000E+05
+mfz_ext         ,00000008,EFGE_NOEU       ,           1, 0.00000E+00,MIN     ,N1      ,MFZ     ,-4.96707E-09
+mfz_ext         ,00000008,EFGE_NOEU       ,           1, 0.00000E+00,MAXI_ABS,N2      ,MFZ     , 3.15000E+05
+mfz_ext         ,00000008,EFGE_NOEU       ,           1, 0.00000E+00,MINI_ABS,N3      ,MFZ     , 4.96561E-09
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000032 CALCULE LE 07/12/2026 A 19:42:10 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,RESU,NOM_CHAM,NUME_ORDRE,INST,EXTREMA,NOEUD,CMP,VALE
+vy_ext          ,00000008,EFGE_NOEU       ,           1, 0.00000E+00,MAX     ,N3      ,VY      , 2.10000E+05
+vy_ext          ,00000008,EFGE_NOEU       ,           1, 0.00000E+00,MIN     ,N1      ,VY      ,-2.10000E+05
+vy_ext          ,00000008,EFGE_NOEU       ,           1, 0.00000E+00,MAXI_ABS,N1      ,VY      , 2.10000E+05
+vy_ext          ,00000008,EFGE_NOEU       ,           1, 0.00000E+00,MINI_ABS,N2      ,VY      , 1.23453E-05
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000033 CALCULE LE 07/12/2026 A 19:42:10 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,RESU,NOM_CHAM,NUME_ORDRE,INST,EXTREMA,NOEUD,CMP,VALE
+smfz_ext        ,00000008,SIPO_NOEU       ,           1, 0.00000E+00,MAX     ,N1      ,SMFZ    , 1.19210E-07
+smfz_ext        ,00000008,SIPO_NOEU       ,           1, 0.00000E+00,MIN     ,N2      ,SMFZ    ,-7.56000E+06
+smfz_ext        ,00000008,SIPO_NOEU       ,           1, 0.00000E+00,MAXI_ABS,N2      ,SMFZ    , 7.56000E+06
+smfz_ext        ,00000008,SIPO_NOEU       ,           1, 0.00000E+00,MINI_ABS,N3      ,SMFZ    , 1.19175E-07
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000034 CALCULE LE 07/12/2026 A 19:42:10 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,NOEUD,RESU,NOM_CHAM,NUME_ORDRE,INST,ABSC_CURV,COOR_X,COOR_Y,COOR_Z,DY
+reac_izq        ,N1      ,00000008,REAC_NODA       ,           1, 0.00000E+00, 0.00000E+00, 0.00000E+00, 0.00000E+00, 0.00000E+00, 2.10000E+05
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000035 CALCULE LE 07/12/2026 A 19:42:10 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,NOEUD,RESU,NOM_CHAM,NUME_ORDRE,INST,ABSC_CURV,COOR_X,COOR_Y,COOR_Z,DY
+reac_der        ,N3      ,00000008,REAC_NODA       ,           1, 0.00000E+00, 0.00000E+00, 6.00000E+00, 0.00000E+00, 0.00000E+00, 2.10000E+05
+

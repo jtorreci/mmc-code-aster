@@ -1,0 +1,199 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+"""Practica 8: Presa de gravedad sobre cimiento rocoso - Etapa 1 (base rigida).
+
+Ficha de la corrida
+-------------------
+- Practica: P08, presa de gravedad de hormigon en deformacion plana (D_PLAN).
+- Etapa:    1, modelo simple lineal con base empotrada rigida (MECA_STATIQUE)
+            sobre la malla aislada de la presa (Mesh1_presa_sola.med).
+            Valida el planteamiento frente a la ley del trapecio de Navier
+            para el peso propio y el empuje hidrostatico, y sirve como base
+            de contraste frente a la deformabilidad del cimiento (Etapa 2) y
+            el contacto unilateral con subpresion (Etapa 3).
+- Version:  Code_Aster v16.5 (DEBUT() y FIN(), unidades logicas externas).
+- Entrada:  UNITE=20 -> Mesh1_presa_sola.med
+            Grupos: presa (FACE); base_presa, paramento_aa (EDGE);
+            coronacion (NODE en (0.0, 40.0, 0.0)).
+- Salidas:  UNITE=26 -> resultados_presa_base_rigida.csv (extremos y coronacion)
+            UNITE=27 -> perfil_base_rigida.csv (corte horizontal y = 0.20 m)
+            UNITE=80 -> presa_base_rigida.rmed (campos MED para ParaVis).
+
+Unidades SI: H_d = 40.0 m, b_c = 4.0 m, B = 28.0 m, H_w = 39.0 m;
+hormigon E_c = 25.0e9 Pa, nu_c = 0.20, rho_c = 2400 kg/m3; g = 9.81 m/s2;
+gamma_w = 9810 N/m3, p_0 = gamma_w * H_w = 382590 Pa.
+
+Nota fisica sobre la subpresion en base rigida:
+Al imponer DDL_IMPO (DX = DY = 0) en base_presa, cualquier presion aplicada
+sobre esa misma arista seria absorbida por las reacciones de ligadura sin
+alterar los esfuerzos internos SIGM_NOEU. En esta etapa se obtienen, por tanto,
+las tensiones totales sigma_yy(x) debidas al peso propio y al empuje
+hidrostatico, y el postproceso evalua la tension efectiva sigma'_yy(x) =
+sigma_yy(x) + u(x) (criterio de Levy) antes de modelar la apertura fisica
+de la junta por subpresion en la Etapa 3.
+"""
+
+DEBUT()
+
+# --- Malla y orientacion de contornos ----------------------------------------
+mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+# Orientacion saliente de las aristas de piel en 2D: garantiza que PRES_REP > 0
+# sobre paramento_aa empuje hacia aguas abajo (+X).
+mail = MODI_MAILLAGE(
+    reuse=mail,
+    MAILLAGE=mail,
+    ORIE_PEAU=_F(GROUP_MA_PEAU=('paramento_aa', 'base_presa')),
+)
+
+# --- Modelo y material -------------------------------------------------------
+modelo = AFFE_MODELE(
+    MAILLAGE=mail,
+    AFFE=_F(TOUT='OUI', PHENOMENE='MECANIQUE', MODELISATION='D_PLAN'),
+)
+
+horm = DEFI_MATERIAU(
+    ELAS=_F(E=25.0e9, NU=0.20, RHO=2400.0),
+)
+
+mater = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=modelo,
+    AFFE=_F(GROUP_MA='presa', MATER=horm),
+)
+
+# --- Condiciones de contorno y cargas ----------------------------------------
+# Base rigida: empotramiento completo en y = 0.
+bc = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    DDL_IMPO=_F(GROUP_MA='base_presa', DX=0.0, DY=0.0),
+)
+
+# Peso propio de la presa (3 componentes obligatorias en DIRECTION).
+peso = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    PESANTEUR=_F(
+        GROUP_MA='presa',
+        GRAVITE=9.81,
+        DIRECTION=(0.0, -1.0, 0.0),
+    ),
+)
+
+# Empuje hidrostatico triangular sobre el paramento de aguas arriba (x = 0):
+# p_w(y) = gamma_w * max(0, H_w - y), con H_w = 39.0 m y p_0 = 382590 Pa.
+f_hidro = DEFI_FONCTION(
+    NOM_PARA='Y',
+    VALE=(0.0, 382590.0, 39.0, 0.0, 40.0, 0.0),
+    PROL_DROITE='CONSTANT',
+    PROL_GAUCHE='CONSTANT',
+)
+
+hidro = AFFE_CHAR_MECA_F(
+    MODELE=modelo,
+    PRES_REP=_F(GROUP_MA='paramento_aa', PRES=f_hidro),
+)
+
+# --- Resolucion elastica lineal ----------------------------------------------
+resu = MECA_STATIQUE(
+    MODELE=modelo,
+    CHAM_MATER=mater,
+    EXCIT=(
+        _F(CHARGE=bc),
+        _F(CHARGE=peso),
+        _F(CHARGE=hidro),
+    ),
+)
+
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    CONTRAINTE=('SIGM_NOEU', ),
+    CRITERES=('SIEQ_NOEU', ),
+    DEFORMATION=('EPSI_NOEU', ),
+)
+
+# --- Extraccion de resultados (UNITE=26 y UNITE=27) --------------------------
+tab_ext = POST_RELEVE_T(
+    ACTION=(
+        _F(
+            OPERATION='EXTREMA',
+            INTITULE='siyy_presa',
+            RESULTAT=resu,
+            NOM_CHAM='SIGM_NOEU',
+            NOM_CMP=('SIYY', ),
+            GROUP_MA=('presa', ),
+            TOUT_ORDRE='OUI',
+        ),
+        _F(
+            OPERATION='EXTREMA',
+            INTITULE='sixy_presa',
+            RESULTAT=resu,
+            NOM_CHAM='SIGM_NOEU',
+            NOM_CMP=('SIXY', ),
+            GROUP_MA=('presa', ),
+            TOUT_ORDRE='OUI',
+        ),
+        _F(
+            OPERATION='EXTREMA',
+            INTITULE='vmis_presa',
+            RESULTAT=resu,
+            NOM_CHAM='SIEQ_NOEU',
+            NOM_CMP=('VMIS', ),
+            GROUP_MA=('presa', ),
+            TOUT_ORDRE='OUI',
+        ),
+    )
+)
+
+tab_cor = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        INTITULE='coronacion',
+        RESULTAT=resu,
+        NOM_CHAM='DEPL',
+        NOM_CMP=('DX', 'DY'),
+        GROUP_NO=('coronacion', ),
+        TOUT_ORDRE='OUI',
+    )
+)
+
+IMPR_TABLE(TABLE=tab_ext, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_cor, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+
+# Perfil horizontal cerca de la base (y = 0.20 m, x en [0.0, 27.85] m;
+# a y = 0.20 m el paramento de aguas abajo esta en x = 28.0 - 0.6*0.2 = 27.88 m).
+tab_base = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    NUME_ORDRE=1,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='perfil_base_rigida',
+        TYPE='SEGMENT',
+        NB_POINTS=57,
+        COOR_ORIG=(0.0, 0.20),
+        COOR_EXTR=(27.85, 0.20),
+    ),
+)
+
+IMPR_TABLE(
+    TABLE=tab_base,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'SIXX', 'SIYY', 'SIXY'),
+)
+
+# --- Exportacion de campos MED para ParaVis (UNITE=80) -----------------------
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=_F(
+        RESULTAT=resu,
+        TOUT_CHAM='OUI',
+        TOUT_ORDRE='OUI',
+        IMPR_NOM_VARI='NON',
+    ),
+)
+
+FIN()

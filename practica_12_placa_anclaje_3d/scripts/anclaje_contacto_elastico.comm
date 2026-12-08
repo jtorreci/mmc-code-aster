@@ -1,0 +1,389 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+"""Practica 12: placa de anclaje metalica sobre pedestal 3D.
+
+Ficha de la corrida
+-------------------
+- Practica: P12, placa base de acero S275 con munon de pilar sobre pedestal de
+  hormigon C30/37 y pernos de anclaje M24 8.8 (semimodelo z en [0.0, 0.40] m).
+- Etapa:    2, modelo no lineal de contacto unilateral 3D con friccion de
+  Coulomb (mu = 0.40) en la interfaz placa-pedestal y pernos 1D BARRE en
+  regimen elastico (STAT_NON_LINE + DEFI_CONTACT FORMULATION='CONTINUE').
+  Elimina las tracciones irreales de la Etapa 1 en el hormigon, cuantifica el
+  despegue real de la chapa (DY > 0 en x < 0), el ancho efectivo de la zona
+  comprimida y el esfuerzo axil real N en los pernos traccionados (efecto
+  palanca elastico).
+- Version:  Code_Aster 16.5.
+- Entrada:  UNITE=20 -> Mesh1_anclaje_contacto.med generada por
+  anclaje_geom_smesh.py. Malla compuesta no conforme en y = 0 con caras de
+  contacto cara_placa (esclava) y cara_pedestal (maestra), arista de simetria
+  arista_sim_placa para SANS_GROUP_NO_FR y barras 1D SEG2 en pernos
+  (perno_trac, perno_comp) ancladas en base_pernos.
+- Salidas:
+  - UNITE=26 -> resultados_anclaje_contacto_elastico.csv (extremos de SIYY y
+    VMIS en pedestal y placa, axil N en perno_trac y perno_comp desde
+    EFGE_NOEU, resultante de reacciones REAC_NODA en base_pedestal_no y
+    desplazamientos de control en borde_trac, borde_comp y cabeza_centro).
+  - UNITE=27 -> perfil_apoyo_contacto_elastico.csv (perfil SIGM_NOEU en el
+    hormigon a y = -0.01 m, z = 0 en INST = 1.0).
+  - UNITE=28 -> perfil_despegue_contacto_elastico.csv (perfil DEPL en la base
+    de la placa a y = +0.002 m, z = 0 en INST = 1.0).
+  - UNITE=80 -> anclaje_contacto_elastico.rmed.
+
+Unidades SI:
+- Hormigon C30/37: E_c = 32.0e9 Pa, nu_c = 0.20, alpha = 0.0.
+- Acero S275 (placa y pilar): E_s = 210.0e9 Pa, nu_s = 0.30, alpha = 0.0.
+- Pernos M24 clase 8.8 (BARRE): E_b = 210.0e9 Pa, nu_b = 0.30, alpha = 0.0,
+  A_b = 3.53e-4 m2 (353 mm2), L_b = 0.270 m.
+- Contacto unilateral: FORMULATION='CONTINUE', FROTTEMENT='COULOMB', mu = 0.40.
+- Carga en dos rampas:
+  - [0.00, 0.25]: compresion axial pura N/2 = -200 kN (asiento inicial).
+  - [0.25, 1.00]: mantenimiento de N/2 y rampa de momento M_z/2 = 60 kN*m +
+    cortante horizontal V_x/2 = +30 kN sobre cabeza_pilar (y = 0.25 m).
+"""
+
+DEBUT()
+
+# --- Lectura de malla compuesta y orientacion de caras de contacto -----------
+mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+# Orienta las normales salientes de cara_placa (-Y) y cara_pedestal (+Y)
+mail = MODI_MAILLAGE(
+    reuse=mail,
+    MAILLAGE=mail,
+    ORIE_PEAU=_F(GROUP_MA_PEAU=('cara_placa', 'cara_pedestal')),
+)
+
+# --- Modelo mixto 3D (solidos + pieles) + 1D BARRE (pernos M24) --------------
+modelo = AFFE_MODELE(
+    MAILLAGE=mail,
+    AFFE=(
+        _F(
+            GROUP_MA=(
+                'placa', 'pilar', 'pedestal',
+                'cara_placa', 'cara_pedestal',
+                'cabeza_pilar', 'base_pedestal', 'simetria_z',
+            ),
+            PHENOMENE='MECANIQUE',
+            MODELISATION='3D',
+        ),
+        _F(
+            GROUP_MA='pernos',
+            PHENOMENE='MECANIQUE',
+            MODELISATION='BARRE',
+        ),
+    ),
+)
+
+# Seccion resistente de un perno M24: A_b = 353 mm2 = 3.53e-4 m2
+cara = AFFE_CARA_ELEM(
+    MODELE=modelo,
+    BARRE=_F(
+        GROUP_MA='pernos',
+        SECTION='GENERALE',
+        CARA=('A', ),
+        VALE=(3.53e-4, ),
+    ),
+)
+
+# --- Materiales elasticos (con ALPHA=0.0 explicito) --------------------------
+hormigon = DEFI_MATERIAU(
+    ELAS=_F(E=32.0e9, NU=0.20, ALPHA=0.0),
+)
+
+acero_s275 = DEFI_MATERIAU(
+    ELAS=_F(E=210.0e9, NU=0.30, ALPHA=0.0),
+)
+
+acero_perno = DEFI_MATERIAU(
+    ELAS=_F(E=210.0e9, NU=0.30, ALPHA=0.0),
+)
+
+mater = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=modelo,
+    AFFE=(
+        _F(GROUP_MA='pedestal', MATER=hormigon),
+        _F(GROUP_MA=('placa', 'pilar'), MATER=acero_s275),
+        _F(GROUP_MA='pernos', MATER=acero_perno),
+    ),
+)
+
+# --- Condiciones de contorno, contacto 3D Coulomb y cargas -------------------
+bc_geo = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    DDL_IMPO=(
+        _F(GROUP_MA='base_pedestal', DX=0.0, DY=0.0, DZ=0.0),
+        _F(GROUP_MA='simetria_z', DZ=0.0),
+        _F(GROUP_NO='base_pernos', DX=0.0, DY=0.0, DZ=0.0),
+    ),
+)
+
+# Contacto unilateral continuo con friccion de Coulomb (mu = 0.40).
+# En la arista de simetria z = 0 (arista_sim_placa) se excluye la direccion
+# tangencial Z de la friccion para evitar redundancia con DZ = 0 de simetria_z,
+# manteniendo activos el contacto normal (Y) y la friccion en X.
+contacto = DEFI_CONTACT(
+    MODELE=modelo,
+    FORMULATION='CONTINUE',
+    FROTTEMENT='COULOMB',
+    ALGO_RESO_CONT='NEWTON',
+    ALGO_RESO_GEOM='POINT_FIXE',
+    ALGO_RESO_FROT='NEWTON',
+    ZONE=_F(
+        GROUP_MA_MAIT='cara_pedestal',
+        GROUP_MA_ESCL='cara_placa',
+        COULOMB=0.40,
+        CONTACT_INIT='OUI',
+        SEUIL_INIT=1.0e4,
+        SANS_GROUP_NO_FR='arista_sim_placa',
+        DIRE_EXCL_FROT=(0.0, 0.0, 1.0),
+    ),
+)
+
+# Fase 1 [0.00, 0.25]: compresion axial pura N/2 = -200 kN (fy = -10 MPa).
+carga_axil = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    FORCE_FACE=_F(GROUP_MA='cabeza_pilar', FY=-10.0e6),
+)
+
+# Fase 2 [0.25, 1.00]: momento M_z/2 = 60 kN*m (fy = -900e6*X) + V_x/2 = 30 kN.
+fy_flex = FORMULE(VALE='-900.0e6 * X', NOM_PARA=('X', ))
+fx_cort = DEFI_CONSTANTE(VALE=1.50e6)
+
+carga_flex_cort = AFFE_CHAR_MECA_F(
+    MODELE=modelo,
+    FORCE_FACE=_F(GROUP_MA='cabeza_pilar', FX=fx_cort, FY=fy_flex),
+)
+
+# --- Rampas temporales y discretizacion adaptativa ---------------------------
+rampa_n = DEFI_FONCTION(
+    NOM_PARA='INST',
+    VALE=(0.0, 0.0, 0.25, 1.0, 1.0, 1.0),
+)
+
+rampa_mv = DEFI_FONCTION(
+    NOM_PARA='INST',
+    VALE=(0.0, 0.0, 0.25, 0.0, 1.0, 1.0),
+)
+
+instantes_base = DEFI_LIST_REEL(
+    DEBUT=0.0,
+    INTERVALLE=(
+        _F(JUSQU_A=0.25, NOMBRE=5),
+        _F(JUSQU_A=1.00, NOMBRE=15),
+    ),
+)
+
+linst = DEFI_LIST_INST(
+    DEFI_LIST=_F(LIST_INST=instantes_base, PAS_MINI=4.0e-5, PAS_MAXI=0.05),
+    METHODE='AUTO',
+    ECHEC=_F(
+        EVENEMENT='ERREUR',
+        ACTION='DECOUPE',
+        SUBD_METHODE='MANUEL',
+        SUBD_PAS=4,
+        SUBD_NIVEAU=5,
+    ),
+)
+
+# --- Resolucion no lineal con contacto 3D y materiales elasticos -------------
+resu = STAT_NON_LINE(
+    MODELE=modelo,
+    CHAM_MATER=mater,
+    CARA_ELEM=cara,
+    CONTACT=contacto,
+    EXCIT=(
+        _F(CHARGE=bc_geo),
+        _F(CHARGE=carga_axil, FONC_MULT=rampa_n),
+        _F(CHARGE=carga_flex_cort, FONC_MULT=rampa_mv),
+    ),
+    INCREMENT=_F(LIST_INST=linst),
+    COMPORTEMENT=(
+        _F(
+            GROUP_MA=('pedestal', 'placa', 'pilar', 'pernos'),
+            RELATION='ELAS',
+            DEFORMATION='PETIT',
+        ),
+    ),
+    NEWTON=_F(MATRICE='TANGENTE', REAC_ITER=1),
+    CONVERGENCE=_F(RESI_GLOB_RELA=1.0e-5, ITER_GLOB_MAXI=30),
+    SOLVEUR=_F(METHODE='MUMPS'),
+)
+
+# Campos nodales en solidos, esfuerzos en barras y reacciones globales
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    GROUP_MA=('placa', 'pilar', 'pedestal'),
+    CONTRAINTE=('SIGM_NOEU', ),
+    CRITERES=('SIEQ_NOEU', ),
+    DEFORMATION=('EPSI_NOEU', ),
+)
+
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    GROUP_MA=('pernos', ),
+    CONTRAINTE=('EFGE_ELNO', 'EFGE_NOEU'),
+)
+
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    FORCE=('REAC_NODA', ),
+)
+
+# --- Tablas resumen en UNITE=26 (resultados_anclaje_contacto_elastico.csv) ---
+tab_ext = POST_RELEVE_T(ACTION=(
+    _F(
+        OPERATION='EXTREMA',
+        INTITULE='siyy_pedestal',
+        RESULTAT=resu,
+        NOM_CHAM='SIGM_NOEU',
+        NOM_CMP=('SIYY', ),
+        GROUP_MA=('pedestal', ),
+        TOUT_ORDRE='OUI',
+    ),
+    _F(
+        OPERATION='EXTREMA',
+        INTITULE='vmis_pedestal',
+        RESULTAT=resu,
+        NOM_CHAM='SIEQ_NOEU',
+        NOM_CMP=('VMIS', ),
+        GROUP_MA=('pedestal', ),
+        TOUT_ORDRE='OUI',
+    ),
+    _F(
+        OPERATION='EXTREMA',
+        INTITULE='vmis_placa',
+        RESULTAT=resu,
+        NOM_CHAM='SIEQ_NOEU',
+        NOM_CMP=('VMIS', ),
+        GROUP_MA=('placa', ),
+        TOUT_ORDRE='OUI',
+    ),
+    _F(
+        OPERATION='EXTREMA',
+        INTITULE='axil_perno_trac',
+        RESULTAT=resu,
+        NOM_CHAM='EFGE_NOEU',
+        NOM_CMP=('N', ),
+        GROUP_MA=('perno_trac', ),
+        TOUT_ORDRE='OUI',
+    ),
+    _F(
+        OPERATION='EXTREMA',
+        INTITULE='axil_perno_comp',
+        RESULTAT=resu,
+        NOM_CHAM='EFGE_NOEU',
+        NOM_CMP=('N', ),
+        GROUP_MA=('perno_comp', ),
+        TOUT_ORDRE='OUI',
+    ),
+))
+
+tab_reac = POST_RELEVE_T(ACTION=_F(
+    OPERATION='EXTRACTION',
+    INTITULE='reac_base',
+    RESULTAT=resu,
+    NOM_CHAM='REAC_NODA',
+    GROUP_NO=('base_pedestal_no', ),
+    RESULTANTE=('DX', 'DY', 'DZ'),
+    TOUT_ORDRE='OUI',
+))
+
+tab_borde_trac = POST_RELEVE_T(ACTION=_F(
+    OPERATION='EXTRACTION',
+    INTITULE='borde_trac',
+    RESULTAT=resu,
+    NOM_CHAM='DEPL',
+    NOM_CMP=('DX', 'DY', 'DZ'),
+    GROUP_NO=('borde_trac', ),
+    TOUT_ORDRE='OUI',
+))
+
+tab_borde_comp = POST_RELEVE_T(ACTION=_F(
+    OPERATION='EXTRACTION',
+    INTITULE='borde_comp',
+    RESULTAT=resu,
+    NOM_CHAM='DEPL',
+    NOM_CMP=('DX', 'DY', 'DZ'),
+    GROUP_NO=('borde_comp', ),
+    TOUT_ORDRE='OUI',
+))
+
+tab_cabeza = POST_RELEVE_T(ACTION=_F(
+    OPERATION='EXTRACTION',
+    INTITULE='cabeza_centro',
+    RESULTAT=resu,
+    NOM_CHAM='DEPL',
+    NOM_CMP=('DX', 'DY', 'DZ'),
+    GROUP_NO=('cabeza_centro', ),
+    TOUT_ORDRE='OUI',
+))
+
+IMPR_TABLE(TABLE=tab_ext, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_reac, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_borde_trac, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_borde_comp, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_cabeza, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+
+# --- Perfil de tensiones en hormigon en INST = 1.0 (UNITE=27) ----------------
+tab_apoyo = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=1.0,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='apoyo_cont_el',
+        TYPE='SEGMENT',
+        NB_POINTS=51,
+        COOR_ORIG=(-0.25, -0.01, 0.0),
+        COOR_EXTR=(0.25, -0.01, 0.0),
+    ),
+)
+IMPR_TABLE(
+    TABLE=tab_apoyo,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'COOR_Z',
+              'SIXX', 'SIYY', 'SIZZ', 'SIXY'),
+)
+
+# --- Perfil de despegue en base de placa en INST = 1.0 (UNITE=28) ------------
+tab_desp = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=1.0,
+    NOM_CHAM='DEPL',
+    LIGN_COUPE=_F(
+        INTITULE='desp_cont_el',
+        TYPE='SEGMENT',
+        NB_POINTS=51,
+        COOR_ORIG=(-0.25, 0.002, 0.0),
+        COOR_EXTR=(0.25, 0.002, 0.0),
+    ),
+)
+IMPR_TABLE(
+    TABLE=tab_desp,
+    UNITE=28,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'COOR_Z',
+              'DX', 'DY', 'DZ'),
+)
+
+# --- Exportacion MED 3D para ParaVis (UNITE=80) ------------------------------
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=_F(
+        RESULTAT=resu,
+        TOUT_CHAM='OUI',
+        TOUT_ORDRE='OUI',
+        IMPR_NOM_VARI='NON',
+    ),
+)
+
+FIN()

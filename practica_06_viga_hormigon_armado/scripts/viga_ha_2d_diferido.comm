@@ -1,0 +1,351 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+"""Practica 6 MMC/TE: viga de hormigon armado a flexion.
+
+Ficha de la corrida
+-------------------
+- Practica: P06, de la viga 1D homogenea al dano Mazars 2D y flecha diferida.
+- Etapa:    4, evaluacion de la flecha diferida a largo plazo (t -> infinito)
+            por fluencia del hormigon mediante el metodo del modulo efectivo
+            (EC2, sec. 7.4.3): E_c,eff = E_c / (1 + phi) con coeficiente de
+            fluencia phi = 2,0 (E_c,eff = 10,933 GPa). El umbral EPSD0 y los
+            parametros BT, BC de Mazars se escalan de forma coherente con
+            (1 + phi) para conservar la misma resistencia a traccion f_ctm y la
+            forma adimensional del reblandecimiento mientras el acero B500S
+            mantiene su modulo integro E_s = 200 GPa (el acero no fluye a
+            temperatura ambiente).
+- Version:  Code_Aster v16.5.
+- Entrada:  UNITE=20 -> Mesh1_viga_2d.med (60x10 QUAD4 + 60 SEG2 embebidos).
+- Salidas:  UNITE=26 -> resultados_viga_diferido.csv (curva carga-flecha
+            diferida DY(INST) en centro_inf, dano V1, SIXX, axil N en armadura
+            y reacciones finales);
+            UNITE=27 -> perfil_centro_diferido.csv (perfil vertical en centro
+            de vano x = 3,0 m en INST = 1,0: SIXX, EPXX y V1);
+            UNITE=80 -> resu_viga_diferido.rmed (fichero MED para ParaVis con
+            IMPR_NOM_VARI='NON').
+
+Unidades SI: phi = 2,0, E_c,eff = 32,8e9 / 3,0 = 10,933333e9 Pa, nu_c = 0,20,
+MAZARS (EPSD0 = 2,70e-4, AT = 0,85, BT = 4000,0, AC = 1,2, BC = 500,0, K = 0,7);
+acero B500S sin fluencia (E_s = 200,0e9 Pa, f_y = 500,0e6 Pa, E_T = 2,0e9 Pa,
+A_s = 3,60e-3 m2/m); q = 70,0e3 N/m.
+"""
+
+DEBUT()
+
+# --- Malla y modelo bimaterial 2D (C_PLAN + 2D_BARRE) -----------------------
+mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+modelo = AFFE_MODELE(
+    MAILLAGE=mail,
+    AFFE=(
+        _F(
+            GROUP_MA=('hormigon', 'borde_sup'),
+            PHENOMENE='MECANIQUE',
+            MODELISATION='C_PLAN',
+        ),
+        _F(
+            GROUP_MA='armadura',
+            PHENOMENE='MECANIQUE',
+            MODELISATION='2D_BARRE',
+        ),
+    ),
+)
+
+cara = AFFE_CARA_ELEM(
+    MODELE=modelo,
+    BARRE=_F(
+        GROUP_MA='armadura',
+        SECTION='GENERALE',
+        CARA='A',
+        VALE=3.60e-3,
+    ),
+)
+
+# Hormigon C30/37 a largo plazo (phi = 2,0 -> factor de fluencia 1 + phi = 3,0):
+# E_c,eff = E_c / 3,0 = 10,933333 GPa. Escalado coherente de Mazars:
+#   EPSD0_eff = 3,0 * 9,0e-5 = 2,70e-4 -> E_c,eff * EPSD0_eff = E_c * EPSD0
+#   BT_eff = 12000,0 / 3,0 = 4000,0, BC_eff = 1500,0 / 3,0 = 500,0
+# De este modo se conserva exactamente la tension de fisuracion f_ctm y se
+# multiplica la deformacion del hormigon por (1 + phi), mientras el acero
+# coarta parcialmente la flecha diferida (n_inf = 18,29 frente a n_0 = 6,10).
+hormigon_dif = DEFI_MATERIAU(
+    ELAS=_F(E=32.8e9 / 3.0, NU=0.20, RHO=2500.0, ALPHA=0.0),
+    MAZARS=_F(
+        EPSD0=9.0e-5 * 3.0,
+        AT=0.85,
+        BT=12000.0 / 3.0,
+        AC=1.2,
+        BC=1500.0 / 3.0,
+        K=0.7,
+    ),
+)
+
+# Acero B500S sin fluencia (modulo instantaneo integro).
+acero = DEFI_MATERIAU(
+    ELAS=_F(E=200.0e9, NU=0.30, RHO=7850.0, ALPHA=0.0),
+    ECRO_LINE=_F(D_SIGM_EPSI=2.0e9, SY=500.0e6),
+)
+
+mater = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=modelo,
+    AFFE=(
+        _F(GROUP_MA='hormigon', MATER=hormigon_dif),
+        _F(GROUP_MA='armadura', MATER=acero),
+    ),
+)
+
+bc = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    DDL_IMPO=(
+        _F(GROUP_NO='apoyo_izq', DX=0.0, DY=0.0),
+        _F(GROUP_NO='apoyo_der', DY=0.0),
+    ),
+)
+
+carga = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    FORCE_CONTOUR=_F(GROUP_MA='borde_sup', FY=-70.0e3),
+)
+
+# --- Rampa temporal y paso adaptativo ---------------------------------------
+rampa = DEFI_FONCTION(NOM_PARA='INST', VALE=(0.0, 0.0, 1.0, 1.0))
+
+instantes_base = DEFI_LIST_REEL(
+    DEBUT=0.0,
+    INTERVALLE=_F(JUSQU_A=1.0, NOMBRE=25),
+)
+
+linst = DEFI_LIST_INST(
+    DEFI_LIST=_F(
+        LIST_INST=instantes_base,
+        PAS_MINI=1.0e-5,
+        PAS_MAXI=0.04,
+    ),
+    METHODE='AUTO',
+    ECHEC=_F(
+        EVENEMENT='ERREUR',
+        ACTION='DECOUPE',
+        SUBD_METHODE='MANUEL',
+        SUBD_PAS=4,
+        SUBD_NIVEAU=6,
+    ),
+)
+
+# --- Resolucion no lineal diferida ------------------------------------------
+resu = STAT_NON_LINE(
+    MODELE=modelo,
+    CHAM_MATER=mater,
+    CARA_ELEM=cara,
+    EXCIT=(
+        _F(CHARGE=bc),
+        _F(CHARGE=carga, FONC_MULT=rampa),
+    ),
+    INCREMENT=_F(LIST_INST=linst),
+    COMPORTEMENT=(
+        _F(GROUP_MA='hormigon', RELATION='MAZARS', DEFORMATION='PETIT'),
+        _F(GROUP_MA='armadura', RELATION='VMIS_ISOT_LINE', DEFORMATION='PETIT'),
+    ),
+    NEWTON=_F(
+        PREDICTION='ELASTIQUE',
+        MATRICE='ELASTIQUE',
+        REAC_INCR=1,
+        REAC_ITER=0,
+    ),
+    RECH_LINEAIRE=_F(
+        METHODE='CORDE',
+        ITER_LINE_MAXI=5,
+    ),
+    CONVERGENCE=_F(
+        RESI_GLOB_RELA=1.0e-4,
+        ITER_GLOB_MAXI=300,
+    ),
+)
+
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    GROUP_MA='hormigon',
+    CONTRAINTE=('SIGM_ELNO', 'SIGM_NOEU'),
+    CRITERES=('SIEQ_NOEU', ),
+    DEFORMATION=('EPSI_NOEU', ),
+    VARI_INTERNE=('VARI_ELNO', 'VARI_NOEU'),
+)
+
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    GROUP_MA='armadura',
+    CONTRAINTE=('EFGE_ELNO', 'EFGE_NOEU'),
+)
+
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    FORCE=('REAC_NODA', ),
+)
+
+# --- Tablas de evolucion y resumen (UNITE=26) -------------------------------
+t_dy_centro = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='centro_inf',
+        NOM_CHAM='DEPL',
+        NOM_CMP=('DY', ),
+        INTITULE='dy_centro',
+    ),
+)
+
+t_dano_v1 = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=resu,
+        GROUP_MA='hormigon',
+        NOM_CHAM='VARI_NOEU',
+        NOM_CMP=('V1', ),
+        INTITULE='dano_v1',
+    ),
+)
+
+t_sixx_horm = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=resu,
+        GROUP_MA='hormigon',
+        NOM_CHAM='SIGM_NOEU',
+        NOM_CMP=('SIXX', ),
+        INTITULE='sixx_horm',
+    ),
+)
+
+t_n_arm = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=resu,
+        GROUP_MA='armadura',
+        NOM_CHAM='EFGE_NOEU',
+        NOM_CMP=('N', ),
+        INTITULE='n_armadura',
+    ),
+)
+
+t_n_arm_cen = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='centro_arm',
+        NOM_CHAM='EFGE_NOEU',
+        NOM_CMP=('N', ),
+        INTITULE='n_arm_centro',
+    ),
+)
+
+t_reac_izq = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='apoyo_izq',
+        INST=1.0,
+        NOM_CHAM='REAC_NODA',
+        NOM_CMP=('DY', ),
+        INTITULE='reac_izq',
+    ),
+)
+
+t_reac_der = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='apoyo_der',
+        INST=1.0,
+        NOM_CHAM='REAC_NODA',
+        NOM_CMP=('DY', ),
+        INTITULE='reac_der',
+    ),
+)
+
+IMPR_TABLE(TABLE=t_dy_centro, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_dano_v1, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_sixx_horm, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_n_arm, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_n_arm_cen, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_reac_izq, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_reac_der, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+
+# --- Perfil vertical en centro de vano x = 3,0 m, INST = 1,0 (UNITE=27) -----
+t_perf_sixx = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=1.0,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='perfil_sixx_dif',
+        TYPE='SEGMENT',
+        NB_POINTS=21,
+        COOR_ORIG=(3.0, 0.0),
+        COOR_EXTR=(3.0, 0.50),
+    ),
+)
+
+t_perf_epxx = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=1.0,
+    NOM_CHAM='EPSI_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='perfil_epxx_dif',
+        TYPE='SEGMENT',
+        NB_POINTS=21,
+        COOR_ORIG=(3.0, 0.0),
+        COOR_EXTR=(3.0, 0.50),
+    ),
+)
+
+t_perf_dano = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=1.0,
+    NOM_CHAM='VARI_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='perfil_dano_dif',
+        TYPE='SEGMENT',
+        NB_POINTS=21,
+        COOR_ORIG=(3.0, 0.0),
+        COOR_EXTR=(3.0, 0.50),
+    ),
+)
+
+IMPR_TABLE(
+    TABLE=t_perf_sixx,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'SIXX'),
+)
+IMPR_TABLE(
+    TABLE=t_perf_epxx,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'EPXX'),
+)
+IMPR_TABLE(
+    TABLE=t_perf_dano,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'V1'),
+)
+
+# --- Salida MED para ParaVis (UNITE=80) -------------------------------------
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=_F(
+        RESULTAT=resu,
+        TOUT_CHAM='OUI',
+        TOUT_ORDRE='OUI',
+        IMPR_NOM_VARI='NON',
+    ),
+)
+
+FIN()

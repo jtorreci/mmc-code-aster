@@ -1,0 +1,254 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+"""Practica 10 MMC/TE/CAE: viga armada metalica de alma esbelta (DKT 3D).
+
+Ficha de la corrida
+-------------------
+- Practica: P10, viga armada soldada de acero S355 (L = 6,0 m, h_w = 1,20 m,
+  t_w = 6 mm -> h_w/t_w = 200, b_f = 0,30 m, t_f = 20 mm, t_s = 12 mm).
+- Etapa:    1, analisis estatico lineal con elementos lamina 3D DKT bajo carga
+  central de referencia P_ref = 400 kN distribuida sobre la linea superior del
+  rigidizador de centro de vano (linea_carga_sup, longitud b_f = 0,30 m).
+  Permite contrastar la flecha en centro de vano y la tension tangencial en el
+  alma frente a la viga 1D de Timoshenko y la formula de Jourawski antes de
+  detectar la abolladura por cortante en la Etapa 2 (viga_armada_pandeo.comm).
+- Version:  Code_Aster v16.5.
+- Entrada:  UNITE=20, malla MED 3D de laminas QUAD4 (Mesh1_viga_con_rig.med o
+  Mesh1_viga_sin_rig.med) generada por viga_armada_geom_smesh.py.
+- Salidas:  UNITE=26 -> resultados_viga_lineal.csv (flecha en centro de vano,
+  reacciones en apoyos, tension tangencial en centro de panel y extremos de
+  esfuerzos/tensiones en alma y alas); UNITE=80 -> viga_armada_lineal.rmed.
+
+Unidades SI: E = 210,0e9 Pa, nu = 0,30, rho = 7850 kg/m3, P_ref = 400,0e3 N,
+carga lineal q_y = -P_ref / b_f = -1,333333e6 N/m.
+"""
+
+DEBUT()
+
+# --- Lectura de malla y orientacion de la normal del alma --------------------
+mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+mail = MODI_MAILLAGE(
+    reuse=mail,
+    MAILLAGE=mail,
+    ORIE_NORM_COQUE=_F(
+        GROUP_MA='alma',
+        VECT_NORM=(0.0, 0.0, 1.0),
+        GROUP_NO='nodo_alma_ctrl',
+    ),
+)
+
+# Creacion de grupos de nodos en los apoyos para sumar reacciones nodales
+mail = DEFI_GROUP(
+    reuse=mail,
+    MAILLAGE=mail,
+    CREA_GROUP_NO=(
+        _F(GROUP_MA='apoyo_izq'),
+        _F(GROUP_MA='apoyo_der'),
+    ),
+)
+
+# --- Modelo mecanico de laminas 3D DKT ---------------------------------------
+modelo = AFFE_MODELE(
+    MAILLAGE=mail,
+    AFFE=_F(TOUT='OUI', PHENOMENE='MECANIQUE', MODELISATION='DKT'),
+)
+
+# Espesores y vectores locales de referencia (nunca paralelos a la normal)
+# alma (normal Z) y alas (normal Y): VECTEUR = (1, 0, 0) -> eje local x_L = X
+# rigidizadores (normal X): VECTEUR = (0, 1, 0) -> eje local x_L = Y
+cara = AFFE_CARA_ELEM(
+    MODELE=modelo,
+    COQUE=(
+        _F(GROUP_MA='alma', EPAIS=0.006, VECTEUR=(1.0, 0.0, 0.0)),
+        _F(GROUP_MA='alas', EPAIS=0.020, VECTEUR=(1.0, 0.0, 0.0)),
+        _F(GROUP_MA='rigidizadores', EPAIS=0.012, VECTEUR=(0.0, 1.0, 0.0)),
+    ),
+)
+
+# --- Material acero S355 en regimen elastico lineal --------------------------
+acero = DEFI_MATERIAU(
+    ELAS=_F(E=210.0e9, NU=0.30, RHO=7850.0, ALPHA=0.0),
+)
+
+mater = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=modelo,
+    AFFE=_F(TOUT='OUI', MATER=acero),
+)
+
+# --- Condiciones de contorno (apoyo en horquilla) y carga central ------------
+# apoyo_izq (x=0, y=-0.60): articulacion fija en X, Y, Z.
+# apoyo_der (x=6, y=-0.60): apoyo movil en X (DY = DZ = 0).
+# borde_sup_extremos (x=0, 6; y=+0.60) y linea_carga_sup (x=3, y=+0.60):
+# arriostramiento lateral del ala comprimida (DZ = 0, sin impedir giro ni
+# alabeo ni la abolladura fuera del plano del alma).
+bc = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    DDL_IMPO=(
+        _F(GROUP_MA='apoyo_izq', DX=0.0, DY=0.0, DZ=0.0),
+        _F(GROUP_MA='apoyo_der', DY=0.0, DZ=0.0),
+        _F(GROUP_MA='borde_sup_extremos', DZ=0.0),
+        _F(GROUP_MA='linea_carga_sup', DZ=0.0),
+    ),
+)
+
+# Carga vertical de referencia P_ref = 400 kN repartida en b_f = 0,30 m
+carga = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    FORCE_ARETE=_F(GROUP_MA='linea_carga_sup', FY=-400.0e3 / 0.30),
+)
+
+# --- Resolucion estatica lineal ----------------------------------------------
+resu = MECA_STATIQUE(
+    MODELE=modelo,
+    CHAM_MATER=mater,
+    CARA_ELEM=cara,
+    EXCIT=(
+        _F(CHARGE=bc),
+        _F(CHARGE=carga),
+    ),
+)
+
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    CONTRAINTE=('EFGE_ELNO', 'EFGE_NOEU', 'SIGM_ELNO'),
+    FORCE=('REAC_NODA', ),
+)
+
+# Extraccion del plano medio de la lamina (NIVE_COUCHE='MOY') para tensiones
+# nodales sin subpuntos (compatible con POST_RELEVE_T y ParaVis)
+resu_moy = POST_CHAMP(
+    RESULTAT=resu,
+    EXTR_COQUE=_F(
+        NOM_CHAM=('SIGM_ELNO', ),
+        NUME_COUCHE=1,
+        NIVE_COUCHE='MOY',
+    ),
+)
+
+resu_moy = CALC_CHAMP(
+    reuse=resu_moy,
+    RESULTAT=resu_moy,
+    CONTRAINTE=('SIGM_NOEU', ),
+    CRITERES=('SIEQ_NOEU', ),
+)
+
+# --- Extraccion de tablas de control en UNITE=26 -----------------------------
+tab_depl = POST_RELEVE_T(ACTION=(
+    _F(
+        OPERATION='EXTRACTION',
+        INTITULE='flecha_ctr_inf',
+        RESULTAT=resu,
+        NOM_CHAM='DEPL',
+        NOM_CMP=('DX', 'DY', 'DZ'),
+        GROUP_NO=('centro_inf', ),
+        TOUT_ORDRE='OUI',
+    ),
+    _F(
+        OPERATION='EXTRACTION',
+        INTITULE='flecha_ctr_alm',
+        RESULTAT=resu,
+        NOM_CHAM='DEPL',
+        NOM_CMP=('DX', 'DY', 'DZ'),
+        GROUP_NO=('centro_alma', ),
+        TOUT_ORDRE='OUI',
+    ),
+))
+
+tab_reac = POST_RELEVE_T(ACTION=(
+    _F(
+        OPERATION='EXTRACTION',
+        INTITULE='reac_apoyo_izq',
+        RESULTAT=resu,
+        NOM_CHAM='REAC_NODA',
+        GROUP_NO=('apoyo_izq', ),
+        RESULTANTE=('DX', 'DY', 'DZ'),
+        TOUT_ORDRE='OUI',
+    ),
+    _F(
+        OPERATION='EXTRACTION',
+        INTITULE='reac_apoyo_der',
+        RESULTAT=resu,
+        NOM_CHAM='REAC_NODA',
+        GROUP_NO=('apoyo_der', ),
+        RESULTANTE=('DX', 'DY', 'DZ'),
+        TOUT_ORDRE='OUI',
+    ),
+))
+
+tab_alma_ctrl = POST_RELEVE_T(ACTION=_F(
+    OPERATION='EXTRACTION',
+    INTITULE='sigm_alma_ctrl',
+    RESULTAT=resu_moy,
+    NOM_CHAM='SIGM_NOEU',
+    NOM_CMP=('SIXX', 'SIYY', 'SIXY'),
+    GROUP_NO=('nodo_alma_ctrl', ),
+    TOUT_ORDRE='OUI',
+))
+
+tab_ext = POST_RELEVE_T(ACTION=(
+    _F(
+        OPERATION='EXTREMA',
+        INTITULE='sixy_alma',
+        RESULTAT=resu_moy,
+        NOM_CHAM='SIGM_NOEU',
+        NOM_CMP=('SIXY', ),
+        GROUP_MA=('alma', ),
+        TOUT_ORDRE='OUI',
+    ),
+    _F(
+        OPERATION='EXTREMA',
+        INTITULE='sixx_alas',
+        RESULTAT=resu_moy,
+        NOM_CHAM='SIGM_NOEU',
+        NOM_CMP=('SIXX', ),
+        GROUP_MA=('alas', ),
+        TOUT_ORDRE='OUI',
+    ),
+    _F(
+        OPERATION='EXTREMA',
+        INTITULE='vmis_alma',
+        RESULTAT=resu_moy,
+        NOM_CHAM='SIEQ_NOEU',
+        NOM_CMP=('VMIS', ),
+        GROUP_MA=('alma', ),
+        TOUT_ORDRE='OUI',
+    ),
+    _F(
+        OPERATION='EXTREMA',
+        INTITULE='vmis_alas',
+        RESULTAT=resu_moy,
+        NOM_CHAM='SIEQ_NOEU',
+        NOM_CMP=('VMIS', ),
+        GROUP_MA=('alas', ),
+        TOUT_ORDRE='OUI',
+    ),
+))
+
+IMPR_TABLE(TABLE=tab_depl, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_reac, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_alma_ctrl, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_ext, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+
+# --- Exportacion MED para ParaVis (UNITE=80) ---------------------------------
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=(
+        _F(
+            RESULTAT=resu,
+            NOM_CHAM=('DEPL', 'EFGE_NOEU', 'REAC_NODA'),
+            TOUT_ORDRE='OUI',
+        ),
+        _F(
+            RESULTAT=resu_moy,
+            NOM_CHAM=('SIGM_NOEU', 'SIEQ_NOEU'),
+            TOUT_ORDRE='OUI',
+        ),
+    ),
+)
+
+FIN()

@@ -1,0 +1,220 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+"""Practica 7 MMC: tunel circular profundo en macizo rocoso (etapa 1, elastico).
+
+Ficha de la corrida
+-------------------
+- Practica: P07, tunel excavado por fases en macizo rocoso (D_PLAN, simetria x >= 0).
+- Etapa:    1, validacion elastica lineal frente a la solucion de Kirsch en
+            medio hidrostatico (K0 = 1.0, p0 = 3.0 MPa). Se resuelven dos estados
+            lineales sobre la malla sin revestimiento:
+            (a) res_geo: equilibrio geoestatico previo a la excavacion (p0 en
+                borde_ext y p0 en contorno_tunel) -> tension uniforme -3.0 MPa y
+                desplazamiento hidrostatico de referencia u_r,geo(R) = 3.75 mm;
+            (b) res_exc: cavidad excavada sin sostenimiento (p0 en borde_ext y
+                contorno_tunel libre) -> sigma_theta(R) = -2*p0 = -6.00 MPa y
+                convergencia pura u_r,el = -(u_x,exc - u_x,geo) = 7.50 mm.
+- Version:  Code_Aster v16.5 (DEBUT() / FIN(), sin DEFI_FICHIER).
+- Entrada:  UNITE=20 -> Mesh1_tunel_sin_rev.med.
+- Salidas:  UNITE=26 -> resultados_tunel_elastico.csv (extremos y nodos notables);
+            UNITE=27 -> perfil_radial_elastico.csv (corte horizontal y = 0,
+            x en [4.0, 32.0] m con SIGM_NOEU y DEPL en res_exc y res_geo);
+            UNITE=80 -> tunel_elastico.rmed (campos de res_exc para ParaVis).
+"""
+
+DEBUT()
+
+# --- Malla y orientacion de fronteras ----------------------------------------
+mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+# Orientacion saliente de las fronteras 1D respecto al solido 2D: garantiza que
+# PRES > 0 en PRES_REP actue siempre en compresion hacia el interior del macizo.
+mail = MODI_MAILLAGE(
+    reuse=mail,
+    MAILLAGE=mail,
+    ORIE_PEAU=_F(GROUP_MA_PEAU=('borde_ext', 'contorno_tunel')),
+)
+
+modelo = AFFE_MODELE(
+    MAILLAGE=mail,
+    AFFE=_F(TOUT='OUI', PHENOMENE='MECANIQUE', MODELISATION='D_PLAN'),
+)
+
+# --- Material elastico del macizo rocoso -------------------------------------
+roca_el = DEFI_MATERIAU(
+    ELAS=_F(E=2.0e9, NU=0.25, ALPHA=0.0),
+)
+
+mater = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=modelo,
+    AFFE=_F(GROUP_MA='macizo', MATER=roca_el),
+)
+
+# --- Condiciones de contorno y cargas ----------------------------------------
+# Simetria en x = 0 (DX = 0) y bloqueo vertical isostatico en el hastial
+# (4.0, 0.0) sobre el plano de simetria horizontal y = 0 (reaccion nula).
+bc_cin = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    DDL_IMPO=(
+        _F(GROUP_MA='simetria', DX=0.0),
+        _F(GROUP_NO='hastial', DY=0.0),
+    ),
+)
+
+# Presion geoestatica hidrostatica p0 = 3.0 MPa en el contorno exterior (8R)
+ch_ext = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    PRES_REP=_F(GROUP_MA='borde_ext', PRES=3.0e6),
+)
+
+# Presion interna de confinamiento p_i = p0 = 3.0 MPa (estado previo sin excavar)
+ch_int = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    PRES_REP=_F(GROUP_MA='contorno_tunel', PRES=3.0e6),
+)
+
+# --- Resolucion lineal: referencia geoestatica y cavidad excavada ------------
+res_geo = MECA_STATIQUE(
+    MODELE=modelo,
+    CHAM_MATER=mater,
+    EXCIT=(
+        _F(CHARGE=bc_cin),
+        _F(CHARGE=ch_ext),
+        _F(CHARGE=ch_int),
+    ),
+)
+
+res_exc = MECA_STATIQUE(
+    MODELE=modelo,
+    CHAM_MATER=mater,
+    EXCIT=(
+        _F(CHARGE=bc_cin),
+        _F(CHARGE=ch_ext),
+    ),
+)
+
+res_geo = CALC_CHAMP(
+    reuse=res_geo,
+    RESULTAT=res_geo,
+    CONTRAINTE=('SIGM_NOEU', ),
+)
+
+res_exc = CALC_CHAMP(
+    reuse=res_exc,
+    RESULTAT=res_exc,
+    CONTRAINTE=('SIGM_NOEU', ),
+    CRITERES=('SIEQ_NOEU', ),
+    DEFORMATION=('EPSI_NOEU', ),
+)
+
+# --- Extraccion de extremos y nodos notables (UNITE=26) ----------------------
+tab_ext = POST_RELEVE_T(ACTION=(
+    _F(OPERATION='EXTREMA', INTITULE='sixx_exc', RESULTAT=res_exc,
+       NOM_CHAM='SIGM_NOEU', NOM_CMP=('SIXX', ), GROUP_MA=('macizo', )),
+    _F(OPERATION='EXTREMA', INTITULE='siyy_exc', RESULTAT=res_exc,
+       NOM_CHAM='SIGM_NOEU', NOM_CMP=('SIYY', ), GROUP_MA=('macizo', )),
+    _F(OPERATION='EXTREMA', INTITULE='vmis_exc', RESULTAT=res_exc,
+       NOM_CHAM='SIEQ_NOEU', NOM_CMP=('VMIS', ), GROUP_MA=('macizo', )),
+))
+
+tab_nodos_geo = POST_RELEVE_T(ACTION=(
+    _F(OPERATION='EXTRACTION', INTITULE='geo_hastial', RESULTAT=res_geo,
+       NOM_CHAM='DEPL', NOM_CMP=('DX', 'DY'), GROUP_NO=('hastial', )),
+    _F(OPERATION='EXTRACTION', INTITULE='geo_clave', RESULTAT=res_geo,
+       NOM_CHAM='DEPL', NOM_CMP=('DX', 'DY'), GROUP_NO=('clave', )),
+    _F(OPERATION='EXTRACTION', INTITULE='geo_solera', RESULTAT=res_geo,
+       NOM_CHAM='DEPL', NOM_CMP=('DX', 'DY'), GROUP_NO=('solera', )),
+))
+
+tab_nodos_exc = POST_RELEVE_T(ACTION=(
+    _F(OPERATION='EXTRACTION', INTITULE='exc_hastial', RESULTAT=res_exc,
+       NOM_CHAM='DEPL', NOM_CMP=('DX', 'DY'), GROUP_NO=('hastial', )),
+    _F(OPERATION='EXTRACTION', INTITULE='exc_clave', RESULTAT=res_exc,
+       NOM_CHAM='DEPL', NOM_CMP=('DX', 'DY'), GROUP_NO=('clave', )),
+    _F(OPERATION='EXTRACTION', INTITULE='exc_solera', RESULTAT=res_exc,
+       NOM_CHAM='DEPL', NOM_CMP=('DX', 'DY'), GROUP_NO=('solera', )),
+))
+
+tab_sig_hastial = POST_RELEVE_T(ACTION=(
+    _F(OPERATION='EXTRACTION', INTITULE='sig_hastial_exc', RESULTAT=res_exc,
+       NOM_CHAM='SIGM_NOEU', NOM_CMP=('SIXX', 'SIYY', 'SIZZ'),
+       GROUP_NO=('hastial', )),
+    _F(OPERATION='EXTRACTION', INTITULE='sig_hastial_geo', RESULTAT=res_geo,
+       NOM_CHAM='SIGM_NOEU', NOM_CMP=('SIXX', 'SIYY', 'SIZZ'),
+       GROUP_NO=('hastial', )),
+))
+
+IMPR_TABLE(TABLE=tab_ext, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_nodos_geo, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_nodos_exc, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_sig_hastial, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+
+# --- Perfil radial a lo largo de y = 0, x en [4.0, 32.0] m (UNITE=27) --------
+tab_perf_sig = MACR_LIGN_COUPE(
+    RESULTAT=res_exc,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='perf_el_sigm',
+        TYPE='SEGMENT',
+        NB_POINTS=57,
+        COOR_ORIG=(4.0, 0.0),
+        COOR_EXTR=(32.0, 0.0),
+    ),
+)
+
+tab_perf_depl_exc = MACR_LIGN_COUPE(
+    RESULTAT=res_exc,
+    NOM_CHAM='DEPL',
+    LIGN_COUPE=_F(
+        INTITULE='perf_el_d_exc',
+        TYPE='SEGMENT',
+        NB_POINTS=57,
+        COOR_ORIG=(4.0, 0.0),
+        COOR_EXTR=(32.0, 0.0),
+    ),
+)
+
+tab_perf_depl_geo = MACR_LIGN_COUPE(
+    RESULTAT=res_geo,
+    NOM_CHAM='DEPL',
+    LIGN_COUPE=_F(
+        INTITULE='perf_el_d_geo',
+        TYPE='SEGMENT',
+        NB_POINTS=57,
+        COOR_ORIG=(4.0, 0.0),
+        COOR_EXTR=(32.0, 0.0),
+    ),
+)
+
+IMPR_TABLE(
+    TABLE=tab_perf_sig,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'SIXX', 'SIYY', 'SIZZ'),
+)
+IMPR_TABLE(
+    TABLE=tab_perf_depl_exc,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'DX', 'DY'),
+)
+IMPR_TABLE(
+    TABLE=tab_perf_depl_geo,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'DX', 'DY'),
+)
+
+# --- Exportacion MED para ParaVis (UNITE=80) ---------------------------------
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=_F(RESULTAT=res_exc, TOUT_CHAM='OUI', TOUT_ORDRE='OUI'),
+)
+
+FIN()

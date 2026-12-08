@@ -1,67 +1,70 @@
-# Prácticas de Salome-Meca y Code_Aster — Mecánica de Medios Continuos
+# Prácticas de Salome-Meca y Code_Aster: Mecánica de Medios Continuos
 
-Repositorio público de los scripts de geometría/mallado (Salome), ficheros de comandos (`.comm` de Code_Aster v15/v16), postprocesos en Python y tablas CSV de referencia del **Manual de prácticas de Cálculo Estructural y Geotécnico con Salome-Meca y Code_Aster** (Máster en Ingeniería de Caminos, Canales y Puertos · Escuela Politécnica, Universidad de Extremadura).
+Repositorio público de los scripts de geometría y mallado (Salome), los ficheros de mando (`.comm` de Code_Aster v16.5), los postprocesos en Python y las tablas CSV de referencia del **Manual de prácticas de Cálculo Estructural y Geotécnico con Salome-Meca y Code_Aster** (Máster en Ingeniería de Caminos, Canales y Puertos, Escuela Politécnica, Universidad de Extremadura).
 
-## Acceso rápido
+## Descarga
 
-### Opción 1 — Descarga directa (sin usar Git)
-1. Pulsa el botón verde **`<> Code`** arriba a la derecha y selecciona **Download ZIP**.
-2. Descomprime el archivo en una carpeta local sin espacios ni tildes (por ejemplo `C:\mmc_practicas\` o `~/mmc_practicas/`).
+**Sin Git:** pulsa el botón verde **`<> Code`** y elige **Download ZIP**. Descomprime el archivo en una carpeta sin espacios ni tildes, por ejemplo `C:\mmc_practicas\` o `~/mmc_practicas/`.
 
-### Opción 2 — Clonar con Git
+**Con Git:**
 ```bash
 git clone https://github.com/jtorreci/mmc-code-aster.git
 cd mmc-code-aster
 ```
 
+## Comentarios sin tildes en los `.comm`
+
+Los comentarios de los ficheros `.comm` están escritos a propósito sin tildes ni eñes. AsterStudy, en Salome-Meca 2023 para Windows, no ejecuta el `.comm` importado, sino una copia que reescribe con la codificación de Windows (cp1252), y Code_Aster falla con un `SyntaxError` en la primera tilde, aunque esté en un comentario. Escribe también así tus propios `.comm`. El apartado 1.5.2 del manual explica el problema.
+
 ## Estructura del repositorio
 
-| Ruta | Contenido |
-| :--- | :--- |
-| `modulo_00_intro/0b_geometria/scripts/` | Construcción de la placa en GEOM clásico y SHAPER (`placa_geom.py`). |
-| `modulo_00_intro/0c_mallado/scripts/` | Mallado `NETGEN_1D2D`, sub-malla local y exportación MED (`placa_smesh.py`). |
-| `practica_01_placa_agujero/scripts/` | Placa con agujero (`C_PLAN`, $\sigma_0 = 120\,\text{MPa}$): `rectangulo_placa.py`, `rectangulo_agujero.py`, `lineal.comm`, `plastico_vmis.comm`, `postproceso_p01.py`. |
-| `practica_02_muro_mensula/scripts/` | Muro en ménsula 2D (`D_PLAN` bimaterial + Mohr-Coulomb y teorías clásicas de empujes): `muro_geom_smesh.py`, `muro_lineal.comm`, `muro_mohr_coulomb.comm`, `postproceso_p02.py`. |
-| `practica_03_muro_3d/scripts/` | Muro 3D con relleno parabólico, efecto arco y cuña 3D: `muro_3d_geom_smesh.py`, `muro_3d_lineal.comm`, `muro_3d_mohr_coulomb.comm`, `postproceso_p03_3d.py`, `extraer_cuna_3d_paravis.py`. |
-| `practica_0*/resultados_reales/` | Tablas CSV reales generadas con Code_Aster 16.5 para contrastar los scripts de postproceso sin esperar al cálculo. |
-| `generar_graficos_paravis.py` | Script por lotes para `pvbatch` (ParaVis / ParaView 5.11) que exporta las vistas de malla y resultados. |
-| `verificador_manual.py` | Comprueba automáticamente todas las cifras de los cálculos manuales previos del manual. |
+Las carpetas conservan la numeración con la que se crearon; la columna «Práctica» da el número que tienen en el manual (la práctica *n* ocupa el capítulo *n* + 1).
 
-## Verificación rápida en Python 3
+| Carpeta | Práctica | Contenido |
+| :--- | :---: | :--- |
+| `modulo_00_intro/` | — | Placa introductoria en GEOM y SHAPER (`placa_geom.py`) y su mallado con sub-malla (`placa_smesh.py`). |
+| `practica_04_portico_pandeo/` | 1 | Pórtico metálico de barras: cálculo lineal, pandeo y segundo orden con imperfección. |
+| `practica_01_placa_agujero/` | 2 | Placa con agujero en tensión plana: concentración de tensiones y plasticidad de Von Mises. |
+| `practica_05_deposito_axis_termico/` | 3 | Depósito cilíndrico axisimétrico: membrana, gradiente térmico y fluencia. |
+| `practica_06_viga_hormigon_armado/` | 4 | Viga de hormigón armado: modelo 1D, armaduras en 2D, efectos diferidos y daño de Mazars. |
+| `practica_07_tunel_fases/` | 5 | Túnel excavado por fases en Mohr-Coulomb: curva característica y sostenimiento. |
+| `practica_08_presa_gravedad/` | 6 | Presa de gravedad: base rígida, cimiento elástico y contacto unilateral en la junta. |
+| `practica_02_muro_mensula/` | 7 (Partes I y II) | Muro en ménsula 2D bimaterial, elástico y con Mohr-Coulomb no asociado. |
+| `practica_03_muro_3d/` | 7 (Parte III) | Muro 3D con relleno parabólico, efecto arco y extracción de la cuña en ParaVis. |
+| `practica_09_losa_puente_esviado/` | 8 | Losa de puente esviado sobre pilares (placas DKT): apoyos puntuales, capiteles y apoyo unilateral. |
+| `practica_10_viga_armada_abolladura/` | 9 | Viga armada de alma esbelta: pandeo lineal y cálculo GMNI con imperfección. |
+| `practica_11_pasarela_dinamica/` | 10 | Pasarela peatonal: estático, modal, respuesta dinámica y amortiguador de masa sintonizada. |
+| `practica_12_placa_anclaje_3d/` | 11 | Placa de anclaje 3D con contacto y pernos. |
 
-Los scripts de postproceso y verificación solo usan la biblioteca estándar de Python 3 (sin dependencias externas):
+Cada carpeta de práctica tiene:
+
+- `scripts/`: el script de geometría y malla (`*_geom_smesh.py`), los ficheros `.comm`, el postproceso `postproceso_pNN.py` y sus pruebas `test_postproceso_pNN.py`;
+- `resultados_reales/`: las tablas CSV que produjo Code_Aster 16.5, para comprobar los postprocesos sin esperar al cálculo.
+
+En la raíz están `verificador_manual.py`, que comprueba las cifras de los cálculos manuales del manual, y los scripts por lotes de ParaVis: `generar_graficos_paravis.py` (prácticas 2 y 7) y `generar_graficos_paravis_nuevas.py` (el resto).
+
+## Comprobación rápida en Python 3
+
+Los postprocesos, sus pruebas y el verificador solo usan la biblioteca estándar.
 
 ```bash
-# Comprobar los cálculos manuales de referencia
+# Cálculos manuales de referencia
 python3 verificador_manual.py
 
-# Ejecutar los postprocesos con las tablas reales incluidas en el repositorio
-python3 practica_01_placa_agujero/scripts/postproceso_p01.py \
-  --lineal practica_01_placa_agujero/resultados_reales/resultados_lineal.csv \
-  --plastico practica_01_placa_agujero/resultados_reales/resultados_plastico.csv \
-  --perfil-lineal practica_01_placa_agujero/resultados_reales/perfil_ligamento_lineal.csv \
-  --perfil-plastico practica_01_placa_agujero/resultados_reales/perfil_ligamento_plastico.csv
+# Pruebas del postproceso de una práctica (por ejemplo, el pórtico)
+cd practica_04_portico_pandeo/scripts
+python3 -m unittest test_postproceso_p04
 
-python3 practica_02_muro_mensula/scripts/postproceso_p02.py \
-  --lineal practica_02_muro_mensula/resultados_reales/resultados_muro_lineal.csv \
-  --plastico practica_02_muro_mensula/resultados_reales/resultados_muro_mohr_coulomb.csv \
-  --perfil-trasdos-lineal practica_02_muro_mensula/resultados_reales/perfil_trasdos_lineal.csv \
-  --perfil-trasdos-mc practica_02_muro_mensula/resultados_reales/perfil_trasdos_mc.csv \
-  --perfil-base-lineal practica_02_muro_mensula/resultados_reales/perfil_base_lineal.csv \
-  --perfil-base-mc practica_02_muro_mensula/resultados_reales/perfil_base_mc.csv
-
-python3 practica_03_muro_3d/scripts/postproceso_p03_3d.py \
-  --lineal practica_03_muro_3d/resultados_reales/resultados_muro_3d_lineal.csv \
-  --plastico practica_03_muro_3d/resultados_reales/resultados_muro_3d_mc.csv \
-  --dir-perfiles practica_03_muro_3d/resultados_reales
+# Opciones de cada postproceso
+python3 postproceso_p04.py --help
 ```
 
-## Flujo habitual en Salome-Meca
+## Flujo de trabajo en Salome-Meca
 
-1. **Geometría y malla (`.med`):** cargar el script `.py` desde *File → Load Script* en Salome-Meca (o construir el modelo paso a paso siguiendo el manual).
-2. **Cálculo en AsterStudy:** asociar la malla a la unidad `20`, el fichero `.rmed` de salida a la unidad `80` y los CSV de salida a las unidades `26`–`29` según la tabla de unidades del manual, e importar el `.comm` correspondiente.
-3. **Postproceso visual y numérico:** abrir el `.rmed` en ParaVis y ejecutar el script `postproceso_p0*.py` sobre los CSV exportados.
+1. **Geometría y malla:** carga el script `*_geom_smesh.py` con *File → Load Script*; escribe la malla `.med`.
+2. **Cálculo en AsterStudy:** importa el `.comm` y asocia las unidades lógicas según la tabla de unidades del manual (malla en la 20, CSV en la 26 y siguientes, resultado `.rmed` en la 80).
+3. **Postproceso:** abre el `.rmed` en ParaVis y ejecuta `postproceso_pNN.py` sobre los CSV exportados.
 
-## Autoría y contexto
+## Autoría
 
-Material docente elaborado por **Jesús Torrecilla Pinero** para la asignatura *Mecánica de Medios Continuos* (Máster en Ingeniería de Caminos, Canales y Puertos, Escuela Politécnica, Universidad de Extremadura).
+Material docente de Jesús Torrecilla Pinero para la asignatura *Mecánica de Medios Continuos* (Máster en Ingeniería de Caminos, Canales y Puertos, Escuela Politécnica, Universidad de Extremadura).

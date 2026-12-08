@@ -1,0 +1,178 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+"""Practica 6 MMC/TE: viga de hormigon armado a flexion.
+
+Ficha de la corrida
+-------------------
+- Practica: P06, de la viga 1D homogenea al dano Mazars 2D y flecha diferida.
+- Etapa:    1, modelo simple lineal 1D de Euler-Bernoulli (POU_D_E) en hormigon
+            homogeneo sin armadura para validar contra el numero gordo:
+            w = 5*q*L^4/(384*E_c*I_g) = 3,457 mm, M_max = q*L^2/8 = 315,0 kN*m/m
+            y sigma_max = M_max/W = 7,560 MPa (2,61 veces f_ctm).
+- Version:  Code_Aster v16.5.
+- Entrada:  UNITE=20 -> Mesh1_viga_1d.med (60 SEG2, grupos: viga, apoyo_izq,
+            apoyo_der, centro).
+- Salidas:  UNITE=26 -> resultados_viga_1d.csv (flecha en centro, extremos de
+            MFZ, VY y SMFZ, y reacciones verticales en apoyos);
+            UNITE=80 -> resu_viga_1d.rmed (fichero MED para ParaVis).
+
+Unidades SI: L = 6,0 m, b = 1,0 m, h = 0,50 m (I_g = 0,0104167 m4),
+E_c = 32,8e9 Pa, nu_c = 0,20, rho_c = 2500,0 kg/m3, q = 70,0e3 N/m (carga total
+equivalente por metro de ancho, incluido peso propio).
+"""
+
+DEBUT()
+
+# --- Malla y modelo 1D de Euler-Bernoulli -----------------------------------
+mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+modelo = AFFE_MODELE(
+    MAILLAGE=mail,
+    AFFE=_F(
+        GROUP_MA='viga',
+        PHENOMENE='MECANIQUE',
+        MODELISATION='POU_D_E',
+    ),
+)
+
+# Seccion rectangular unitaria: HY = canto h = 0,50 m (en plano XY de flexion),
+# HZ = ancho unitario b = 1,0 m -> I_z = b*h^3/12 = 0,0104167 m4.
+cara = AFFE_CARA_ELEM(
+    MODELE=modelo,
+    POUTRE=_F(
+        GROUP_MA='viga',
+        SECTION='RECTANGLE',
+        CARA=('HY', 'HZ'),
+        VALE=(0.50, 1.0),
+    ),
+)
+
+# Hormigon C30/37 elastico lineal homogeneo.
+hormigon = DEFI_MATERIAU(
+    ELAS=_F(E=32.8e9, NU=0.20, RHO=2500.0, ALPHA=0.0),
+)
+
+mater = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=modelo,
+    AFFE=_F(GROUP_MA='viga', MATER=hormigon),
+)
+
+# Condiciones de contorno: flexion plana en XY (DZ = DRX = DRY = 0 en toda la
+# viga), apoyo articulado en apoyo_izq (DX = DY = 0) y carrito en apoyo_der
+# (DY = 0).
+bc = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    DDL_IMPO=(
+        _F(GROUP_MA='viga', DZ=0.0, DRX=0.0, DRY=0.0),
+        _F(GROUP_NO='apoyo_izq', DX=0.0, DY=0.0),
+        _F(GROUP_NO='apoyo_der', DY=0.0),
+    ),
+)
+
+# Carga uniforme descendente q = 70 kN/m sobre la viga.
+carga = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    FORCE_POUTRE=_F(GROUP_MA='viga', FY=-70.0e3),
+)
+
+# --- Resolucion elastica lineal ---------------------------------------------
+resu = MECA_STATIQUE(
+    MODELE=modelo,
+    CHAM_MATER=mater,
+    CARA_ELEM=cara,
+    EXCIT=(_F(CHARGE=bc), _F(CHARGE=carga)),
+)
+
+# Esfuerzos generalizados (MFZ, VY), tensiones de flexion en fibra extrema
+# (SMFZ) y reacciones nodales de apoyo (REAC_NODA).
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    CONTRAINTE=('EFGE_ELNO', 'EFGE_NOEU', 'SIPO_ELNO', 'SIPO_NOEU'),
+    FORCE=('REAC_NODA', ),
+)
+
+# --- Extraccion de resultados tabulares (UNITE=26) --------------------------
+t_dy_centro = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='centro',
+        NOM_CHAM='DEPL',
+        NOM_CMP=('DY', ),
+        INTITULE='dy_centro',
+    ),
+)
+
+t_mfz_ext = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=resu,
+        GROUP_MA='viga',
+        NOM_CHAM='EFGE_NOEU',
+        NOM_CMP=('MFZ', ),
+        INTITULE='mfz_ext',
+    ),
+)
+
+t_vy_ext = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=resu,
+        GROUP_MA='viga',
+        NOM_CHAM='EFGE_NOEU',
+        NOM_CMP=('VY', ),
+        INTITULE='vy_ext',
+    ),
+)
+
+t_smfz_ext = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=resu,
+        GROUP_MA='viga',
+        NOM_CHAM='SIPO_NOEU',
+        NOM_CMP=('SMFZ', ),
+        INTITULE='smfz_ext',
+    ),
+)
+
+t_reac_izq = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='apoyo_izq',
+        NOM_CHAM='REAC_NODA',
+        NOM_CMP=('DY', ),
+        INTITULE='reac_izq',
+    ),
+)
+
+t_reac_der = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='apoyo_der',
+        NOM_CHAM='REAC_NODA',
+        NOM_CMP=('DY', ),
+        INTITULE='reac_der',
+    ),
+)
+
+IMPR_TABLE(TABLE=t_dy_centro, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_mfz_ext, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_vy_ext, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_smfz_ext, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_reac_izq, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_reac_der, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+
+# --- Salida MED para ParaVis (UNITE=80) -------------------------------------
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=_F(RESULTAT=resu, TOUT_CHAM='OUI', TOUT_ORDRE='OUI'),
+)
+
+FIN()

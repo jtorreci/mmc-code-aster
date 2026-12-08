@@ -1,0 +1,261 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+"""Practica 6 MMC/TE: viga de hormigon armado a flexion.
+
+Ficha de la corrida
+-------------------
+- Practica: P06, de la viga 1D homogenea al dano Mazars 2D y flecha diferida.
+- Etapa:    2, modelo completo lineal bimaterial 2D: hormigon en tension plana
+            (C_PLAN, espesor unitario t = 1,0 m) con armadura inferior embebida
+            (2D_BARRE, A_s = 3,60e-3 m2/m en y = 0,05 m). Diagnostico de los
+            limites del calculo elastico: el hormigon traccionado alcanza
+            sigma_xx ~ 6,9 MPa >> f_ctm = 2,9 MPa mientras el acero apenas
+            trabaja a ~33 MPa (6,7 % de f_y), sobreestimando la rigidez real.
+- Version:  Code_Aster v16.5.
+- Entrada:  UNITE=20 -> Mesh1_viga_2d.med (60x10 QUAD4 + 60 SEG2 embebidos).
+- Salidas:  UNITE=26 -> resultados_viga_2d_lineal.csv (flecha en centro_inf,
+            extremos de SIXX y PRIN_1 en hormigon, axil N en armadura y
+            reacciones en apoyos);
+            UNITE=27 -> perfil_centro_2d_lineal.csv (perfil vertical en centro
+            de vano x = 3,0 m, y en [0,0; 0,50] m, 21 puntos: SIXX y EPXX);
+            UNITE=80 -> resu_viga_2d_lineal.rmed (fichero MED para ParaVis).
+
+Unidades SI: L = 6,0 m, h = 0,50 m, b = 1,0 m, d' = 0,05 m, d = 0,45 m,
+A_s = 3,60e-3 m2/m, E_c = 32,8e9 Pa, nu_c = 0,20, E_s = 200,0e9 Pa, nu_s = 0,30,
+q = 70,0e3 N/m sobre borde_sup.
+"""
+
+DEBUT()
+
+# --- Malla y modelo bimaterial 2D (C_PLAN + 2D_BARRE) -----------------------
+mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+# C_PLAN asume espesor unitario t = 1,0 m; borde_sup recibe la carga distribuida
+# mediante FORCE_CONTOUR y armadura usa 2D_BARRE (mismos 2 GDL DX, DY por nodo).
+modelo = AFFE_MODELE(
+    MAILLAGE=mail,
+    AFFE=(
+        _F(
+            GROUP_MA=('hormigon', 'borde_sup'),
+            PHENOMENE='MECANIQUE',
+            MODELISATION='C_PLAN',
+        ),
+        _F(
+            GROUP_MA='armadura',
+            PHENOMENE='MECANIQUE',
+            MODELISATION='2D_BARRE',
+        ),
+    ),
+)
+
+# Seccion de acero por metro de ancho: rho_s = 0,8 % -> A_s = 3,60e-3 m2/m.
+cara = AFFE_CARA_ELEM(
+    MODELE=modelo,
+    BARRE=_F(
+        GROUP_MA='armadura',
+        SECTION='GENERALE',
+        CARA='A',
+        VALE=3.60e-3,
+    ),
+)
+
+# Materiales elasticos lineales: hormigon C30/37 y acero B500S.
+hormigon = DEFI_MATERIAU(
+    ELAS=_F(E=32.8e9, NU=0.20, RHO=2500.0, ALPHA=0.0),
+)
+acero = DEFI_MATERIAU(
+    ELAS=_F(E=200.0e9, NU=0.30, RHO=7850.0, ALPHA=0.0),
+)
+
+mater = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=modelo,
+    AFFE=(
+        _F(GROUP_MA='hormigon', MATER=hormigon),
+        _F(GROUP_MA='armadura', MATER=acero),
+    ),
+)
+
+# Apoyos simples en las esquinas inferiores y carga uniforme en borde superior.
+bc = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    DDL_IMPO=(
+        _F(GROUP_NO='apoyo_izq', DX=0.0, DY=0.0),
+        _F(GROUP_NO='apoyo_der', DY=0.0),
+    ),
+)
+
+carga = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    FORCE_CONTOUR=_F(GROUP_MA='borde_sup', FY=-70.0e3),
+)
+
+# --- Resolucion elastica lineal ---------------------------------------------
+resu = MECA_STATIQUE(
+    MODELE=modelo,
+    CHAM_MATER=mater,
+    CARA_ELEM=cara,
+    EXCIT=(_F(CHARGE=bc), _F(CHARGE=carga)),
+)
+
+# Calculo de campos separado por grupo para evitar conflictos entre elementos
+# continuos 2D (hormigon) y barras 1D embebidas (armadura).
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    GROUP_MA='hormigon',
+    CONTRAINTE=('SIGM_ELNO', 'SIGM_NOEU'),
+    CRITERES=('SIEQ_NOEU', ),
+    DEFORMATION=('EPSI_NOEU', ),
+)
+
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    GROUP_MA='armadura',
+    CONTRAINTE=('EFGE_ELNO', 'EFGE_NOEU'),
+)
+
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    FORCE=('REAC_NODA', ),
+)
+
+# --- Tablas resumen (UNITE=26) ----------------------------------------------
+t_dy_centro = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='centro_inf',
+        NOM_CHAM='DEPL',
+        NOM_CMP=('DY', ),
+        INTITULE='dy_centro',
+    ),
+)
+
+t_sixx_horm = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=resu,
+        GROUP_MA='hormigon',
+        NOM_CHAM='SIGM_NOEU',
+        NOM_CMP=('SIXX', ),
+        INTITULE='sixx_horm',
+    ),
+)
+
+t_prin1_horm = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=resu,
+        GROUP_MA='hormigon',
+        NOM_CHAM='SIEQ_NOEU',
+        NOM_CMP=('PRIN_1', ),
+        INTITULE='prin1_horm',
+    ),
+)
+
+t_n_arm = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=resu,
+        GROUP_MA='armadura',
+        NOM_CHAM='EFGE_NOEU',
+        NOM_CMP=('N', ),
+        INTITULE='n_armadura',
+    ),
+)
+
+t_n_arm_cen = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='centro_arm',
+        NOM_CHAM='EFGE_NOEU',
+        NOM_CMP=('N', ),
+        INTITULE='n_arm_centro',
+    ),
+)
+
+t_reac_izq = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='apoyo_izq',
+        NOM_CHAM='REAC_NODA',
+        NOM_CMP=('DY', ),
+        INTITULE='reac_izq',
+    ),
+)
+
+t_reac_der = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='apoyo_der',
+        NOM_CHAM='REAC_NODA',
+        NOM_CMP=('DY', ),
+        INTITULE='reac_der',
+    ),
+)
+
+IMPR_TABLE(TABLE=t_dy_centro, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_sixx_horm, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_prin1_horm, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_n_arm, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_n_arm_cen, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_reac_izq, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_reac_der, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+
+# --- Perfil vertical en centro de vano x = 3,0 m (UNITE=27) -----------------
+t_perf_sixx = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    NUME_ORDRE=1,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='perfil_sixx_lin',
+        TYPE='SEGMENT',
+        NB_POINTS=21,
+        COOR_ORIG=(3.0, 0.0),
+        COOR_EXTR=(3.0, 0.50),
+    ),
+)
+
+t_perf_epxx = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    NUME_ORDRE=1,
+    NOM_CHAM='EPSI_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='perfil_epxx_lin',
+        TYPE='SEGMENT',
+        NB_POINTS=21,
+        COOR_ORIG=(3.0, 0.0),
+        COOR_EXTR=(3.0, 0.50),
+    ),
+)
+
+IMPR_TABLE(
+    TABLE=t_perf_sixx,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'SIXX'),
+)
+IMPR_TABLE(
+    TABLE=t_perf_epxx,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'EPXX'),
+)
+
+# --- Salida MED para ParaVis (UNITE=80) -------------------------------------
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=_F(RESULTAT=resu, TOUT_CHAM='OUI', TOUT_ORDRE='OUI'),
+)
+
+FIN()

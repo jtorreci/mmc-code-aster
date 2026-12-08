@@ -1,0 +1,269 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+"""Practica 5 MMC/TE: deposito cilindrico axisimetrico a presion hidrostatica.
+
+Ficha de la corrida
+-------------------
+- Practica: P05, deposito cilindrico de hormigon armado en axisimetria (AXIS).
+- Etapa:    2 (modelo simple lineal - membrana), base deslizante (DY = 0 en
+            base, DX libre) sometida unicamente a presion hidrostatica del
+            agua p(y) = gamma_w * (H - y) sobre cara_int.
+- Version:  Code_Aster v16.5 (fichero de comandos de lote).
+- Entrada:  UNITE=20 -> Mesh1_deposito.med (malla estructurada 6 x 50 QUAD4).
+            Grupos utilizados: base (EDGE), cara_int (EDGE), pie_int (NODE),
+            pie_ext (NODE).
+- Salidas:  UNITE=26 -> resultados_membrana.csv (extremos globales de tension
+            circunferencial SIZZ, axial SIYY, radial SIXX, Von Mises VMIS y
+            desplazamiento radial DX, mas valores en pie_int y pie_ext).
+            UNITE=27 -> perfil_membrana.csv (perfiles verticales de tensiones
+            y desplazamientos a lo largo de cara_int y cara_ext, 51 puntos).
+            UNITE=80 -> deposito_membrana.rmed (resultados MED para ParaVis).
+            UNITE=6  -> resumen de tablas en el log de ejecucion.
+
+Unidades SI: R_i = 6.0 m, e = 0.30 m, R_e = 6.30 m, R = 6.15 m, H = 5.0 m,
+E = 30.0e9 Pa, nu = 0.20, rho = 2500.0 kg/m3, alpha = 1.0e-5 K^-1,
+gamma_w = 9810.0 N/m3, p_max = 49050.0 Pa en y = 0.
+
+Convencion AXIS en Code_Aster: eje de simetria en X = 0; x = r (radial),
+y = z (vertical), direccion circunferencial theta -> componente Z del tensor
+(tension de aro sigma_theta = SIZZ, deformacion circunferencial = EPZZ).
+"""
+
+DEBUT()
+
+# --- 1. Malla y modelo axisimetrico ------------------------------------------
+mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+modelo = AFFE_MODELE(
+    MAILLAGE=mail,
+    AFFE=_F(TOUT='OUI', PHENOMENE='MECANIQUE', MODELISATION='AXIS'),
+)
+
+# --- 2. Material: hormigon elastico lineal isotropo --------------------------
+hormigon = DEFI_MATERIAU(
+    ELAS=_F(E=30.0e9, NU=0.20, RHO=2500.0, ALPHA=1.0e-5),
+)
+
+mater = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=modelo,
+    AFFE=_F(TOUT='OUI', MATER=hormigon),
+)
+
+# --- 3. Condiciones de contorno y carga hidrostatica -------------------------
+# Base deslizante radialmente (DY = 0, DX libre): elimina el movimiento de
+# solido rigido vertical sin coartar la dilatacion radial del cilindro.
+# En ausencia de coaccion en la base, la pared trabaja en regimen de membrana
+# puro: N_theta(y) = p(y)*R y sigma_theta(0) ~ p_max*R/e = 1.0055 MPa.
+bc_desliz = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    DDL_IMPO=_F(GROUP_MA='base', DY=0.0),
+)
+
+# Ley lineal de presion hidrostatica p(y) = gamma_w*(H - y):
+# p(0) = 9810 * 5.0 = 49050 Pa; p(5.0) = 0 Pa.
+# En PRES_REP un valor positivo actua comprimiendo la cara hacia el interior
+# del solido (+X sobre cara_int), generando traccion circunferencial SIZZ > 0.
+p_hidro = DEFI_FONCTION(
+    NOM_PARA='Y',
+    VALE=(0.0, 49050.0, 5.0, 0.0),
+    PROL_GAUCHE='CONSTANT',
+    PROL_DROITE='CONSTANT',
+)
+
+carga_hidro = AFFE_CHAR_MECA_F(
+    MODELE=modelo,
+    PRES_REP=_F(GROUP_MA='cara_int', PRES=p_hidro),
+)
+
+# --- 4. Resolucion estatica lineal -------------------------------------------
+resu = MECA_STATIQUE(
+    MODELE=modelo,
+    CHAM_MATER=mater,
+    EXCIT=(
+        _F(CHARGE=bc_desliz),
+        _F(CHARGE=carga_hidro),
+    ),
+)
+
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    CONTRAINTE=('SIGM_NOEU', ),
+    CRITERES=('SIEQ_NOEU', ),
+    DEFORMATION=('EPSI_NOEU', ),
+)
+
+# --- 5. Extraccion de extremos y puntos de control (UNITE=26) ----------------
+t_sizz = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=resu,
+        TOUT='OUI',
+        NOM_CHAM='SIGM_NOEU',
+        NOM_CMP=('SIZZ', ),
+        INTITULE='mem_sizz_ext',
+    ),
+)
+
+t_siyy = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=resu,
+        TOUT='OUI',
+        NOM_CHAM='SIGM_NOEU',
+        NOM_CMP=('SIYY', ),
+        INTITULE='mem_siyy_ext',
+    ),
+)
+
+t_sixx = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=resu,
+        TOUT='OUI',
+        NOM_CHAM='SIGM_NOEU',
+        NOM_CMP=('SIXX', ),
+        INTITULE='mem_sixx_ext',
+    ),
+)
+
+t_vmis = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=resu,
+        TOUT='OUI',
+        NOM_CHAM='SIEQ_NOEU',
+        NOM_CMP=('VMIS', ),
+        INTITULE='mem_vmis_ext',
+    ),
+)
+
+t_dx = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=resu,
+        TOUT='OUI',
+        NOM_CHAM='DEPL',
+        NOM_CMP=('DX', ),
+        INTITULE='mem_dx_ext',
+    ),
+)
+
+t_pie_int = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='pie_int',
+        NOM_CHAM='SIGM_NOEU',
+        NOM_CMP=('SIXX', 'SIYY', 'SIZZ'),
+        INTITULE='mem_pie_int_sigm',
+    ),
+)
+
+t_pie_ext = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='pie_ext',
+        NOM_CHAM='SIGM_NOEU',
+        NOM_CMP=('SIXX', 'SIYY', 'SIZZ'),
+        INTITULE='mem_pie_ext_sigm',
+    ),
+)
+
+for tabla in (t_sizz, t_siyy, t_sixx, t_vmis, t_dx, t_pie_int, t_pie_ext):
+    IMPR_TABLE(TABLE=tabla, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+    IMPR_TABLE(TABLE=tabla, UNITE=6, FORMAT='TABLEAU')
+
+# --- 6. Perfiles verticales a lo largo de cara_int y cara_ext (UNITE=27) -----
+t_prof_int_sig = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    NUME_ORDRE=1,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='mem_c_int_sig',
+        TYPE='SEGMENT',
+        NB_POINTS=51,
+        COOR_ORIG=(6.0, 0.0),
+        COOR_EXTR=(6.0, 5.0),
+    ),
+)
+
+t_prof_ext_sig = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    NUME_ORDRE=1,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='mem_c_ext_sig',
+        TYPE='SEGMENT',
+        NB_POINTS=51,
+        COOR_ORIG=(6.30, 0.0),
+        COOR_EXTR=(6.30, 5.0),
+    ),
+)
+
+t_prof_int_dep = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    NUME_ORDRE=1,
+    NOM_CHAM='DEPL',
+    LIGN_COUPE=_F(
+        INTITULE='mem_c_int_dep',
+        TYPE='SEGMENT',
+        NB_POINTS=51,
+        COOR_ORIG=(6.0, 0.0),
+        COOR_EXTR=(6.0, 5.0),
+    ),
+)
+
+t_prof_ext_dep = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    NUME_ORDRE=1,
+    NOM_CHAM='DEPL',
+    LIGN_COUPE=_F(
+        INTITULE='mem_c_ext_dep',
+        TYPE='SEGMENT',
+        NB_POINTS=51,
+        COOR_ORIG=(6.30, 0.0),
+        COOR_EXTR=(6.30, 5.0),
+    ),
+)
+
+IMPR_TABLE(
+    TABLE=t_prof_int_sig,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'SIXX', 'SIYY', 'SIZZ'),
+)
+IMPR_TABLE(
+    TABLE=t_prof_ext_sig,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'SIXX', 'SIYY', 'SIZZ'),
+)
+IMPR_TABLE(
+    TABLE=t_prof_int_dep,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'DX', 'DY'),
+)
+IMPR_TABLE(
+    TABLE=t_prof_ext_dep,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'DX', 'DY'),
+)
+
+# --- 7. Exportacion MED para ParaVis (UNITE=80) ------------------------------
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=_F(RESULTAT=resu, TOUT_CHAM='OUI', TOUT_ORDRE='OUI'),
+)
+
+FIN()

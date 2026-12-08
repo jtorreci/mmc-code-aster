@@ -1,0 +1,255 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+"""Practica 11: Pasarela peatonal mixta - Etapa 4 (TMD optimo de Den Hartog).
+
+Ficha de la corrida
+-------------------
+- Practica: P11, pasarela peatonal mixta equipada con amortiguador de masa
+  sintonizada (TMD) vertical en el centro del vano (16.0, 1.5, 0.0).
+- Etapa:    4, modelo dinamico avanzado con elementos discretos DIS_T:
+  (a) creacion del elemento puntual POI1 ``masa_tmd`` sobre el nodo ``masa_tmd``
+      mediante CREA_MAILLAGE(CREA_POI1=...);
+  (b) asignacion de rigidez vertical k_TMD (K_T_D_L, guia horizontal rigida en
+      X e Y), amortiguador viscoso c_TMD (A_T_D_L) y masa puntual m_TMD
+      (M_T_D_N) calculados segun las formulas optimas de Den Hartog para
+      mu = m_TMD / M1* = 0.05;
+  (c) analisis modal CALC_MODES (8 modos) que evidencia el desdoblamiento
+      clasico del primer modo (f1a ~ 1.78 Hz en fase, f1b ~ 2.23 Hz en
+      contrafase);
+  (d) barrido armonico directo DYNA_VIBRA identico al de la Etapa 3 para
+      cuantificar la reduccion del pico de aceleracion |a_z(f)| (~7.8x,
+      por debajo del umbral de confort Setra/Eurocodigo de 0.70 m/s2).
+- Version:  Code_Aster v16.5.
+- Entrada:  UNITE=20 -> Mesh1_pasarela.med.
+- Salidas:  UNITE=26 -> modos_con_tmd.csv (frecuencias desdobladas y masas
+  generalizadas); UNITE=27 -> frf_con_tmd.csv (FRF |a_z(f)| y |u_z(f)| en
+  centro y desplazamiento |u_z(f)| de masa_tmd); UNITE=80 -> pasarela_tmd.rmed.
+
+Parametros optimos de Den Hartog (mu = 0.05, M1* = 24135.04 kg, f1 = 2.04219 Hz):
+- m_TMD  = mu * M1*                         = 1206.7520 kg
+- f_TMD  = f1 / (1 + mu)                    = 1.94494 Hz
+- k_TMD  = (2 * pi * f_TMD)^2 * m_TMD       = 180214.8789 N/m
+- xi_TMD = sqrt(3 * mu / (8 * (1 + mu)))    = 0.133631 (13.363 %)
+- c_TMD  = 2 * xi_TMD * m_TMD * 2*pi*f_TMD  = 3941.3075 N.s/m
+"""
+
+DEBUT()
+
+# --- Lectura de malla y creacion del elemento puntual POI1 masa_tmd ----------
+mail0 = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+mail = CREA_MAILLAGE(
+    MAILLAGE=mail0,
+    CREA_POI1=_F(
+        NOM_GROUP_MA='masa_tmd',
+        GROUP_NO='masa_tmd',
+    ),
+)
+
+# --- Modelo hibrido DKT + POU_D_T + DIS_T (resorte-amortiguador y masa) ------
+modelo = AFFE_MODELE(
+    MAILLAGE=mail,
+    AFFE=(
+        _F(GROUP_MA='tablero', PHENOMENE='MECANIQUE', MODELISATION='DKT'),
+        _F(GROUP_MA='vigas', PHENOMENE='MECANIQUE', MODELISATION='POU_D_T'),
+        _F(GROUP_MA='resorte_tmd', PHENOMENE='MECANIQUE', MODELISATION='DIS_T'),
+        _F(GROUP_MA='masa_tmd', PHENOMENE='MECANIQUE', MODELISATION='DIS_T'),
+    ),
+)
+
+# --- Materiales estructurales con amortiguamiento de Rayleigh xi = 1.0 % -----
+AMOR_ALPHA_RAY = 7.79335380e-04
+AMOR_BETA_RAY = 1.28314462e-01
+
+horm = DEFI_MATERIAU(
+    ELAS=_F(
+        E=30.0e9,
+        NU=0.20,
+        RHO=2500.0,
+        AMOR_ALPHA=AMOR_ALPHA_RAY,
+        AMOR_BETA=AMOR_BETA_RAY,
+    )
+)
+
+acero = DEFI_MATERIAU(
+    ELAS=_F(
+        E=210.0e9,
+        NU=0.30,
+        RHO=7850.0,
+        AMOR_ALPHA=AMOR_ALPHA_RAY,
+        AMOR_BETA=AMOR_BETA_RAY,
+    )
+)
+
+# Los elementos DIS_T toman K, M y C exclusivamente de AFFE_CARA_ELEM.
+mater = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=modelo,
+    AFFE=(
+        _F(GROUP_MA='tablero', MATER=horm),
+        _F(GROUP_MA='vigas', MATER=acero),
+    ),
+)
+
+# --- Caracteristicas estructurales y parametros de Den Hartog del TMD --------
+M_TMD = 1206.7520       # masa del TMD [kg]
+K_TMD = 180214.8789     # rigidez vertical optima [N/m]
+C_TMD = 3941.3075       # amortiguamiento viscoso optimo [N.s/m]
+K_GUIA_H = 1.0e8        # rigidez de guia horizontal X/Y (sin modo de pendulo)
+
+cara = AFFE_CARA_ELEM(
+    MODELE=modelo,
+    COQUE=_F(
+        GROUP_MA='tablero',
+        EPAIS=0.14,
+        VECTEUR=(1.0, 0.0, 0.0),
+    ),
+    POUTRE=_F(
+        GROUP_MA='vigas',
+        SECTION='GENERALE',
+        CARA=('A', 'IY', 'IZ', 'AY', 'AZ', 'JX'),
+        VALE=(
+            2.920000e-02,
+            6.394333e-03,
+            1.366917e-04,
+            2.190000,
+            2.212121,
+            3.966933e-06,
+        ),
+    ),
+    ORIENTATION=_F(
+        GROUP_MA='vigas',
+        CARA='VECT_Y',
+        VALE=(0.0, 1.0, 0.0),
+    ),
+    DISCRET=(
+        _F(
+            CARA='K_T_D_L',
+            GROUP_MA='resorte_tmd',
+            REPERE='GLOBAL',
+            VALE=(K_GUIA_H, K_GUIA_H, K_TMD),
+        ),
+        _F(
+            CARA='A_T_D_L',
+            GROUP_MA='resorte_tmd',
+            REPERE='GLOBAL',
+            VALE=(0.0, 0.0, C_TMD),
+        ),
+        _F(
+            CARA='M_T_D_N',
+            GROUP_MA='masa_tmd',
+            VALE=(M_TMD, ),
+        ),
+    ),
+)
+
+# --- Apoyos y excitacion armonica identica a la Etapa 3 ----------------------
+bc = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    DDL_IMPO=(
+        _F(GROUP_NO='apoyo_izq', DX=0.0, DY=0.0, DZ=0.0),
+        _F(GROUP_NO='apoyo_der', DY=0.0, DZ=0.0),
+    ),
+)
+
+carga_arm = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    FORCE_NODALE=_F(GROUP_NO='centro', FZ=-2500.0),
+)
+
+# --- Ensamblaje de matrices K, M, C y vector de fuerza -----------------------
+ASSEMBLAGE(
+    MODELE=modelo,
+    CHAM_MATER=mater,
+    CARA_ELEM=cara,
+    CHARGE=bc,
+    NUME_DDL=CO('nddl'),
+    MATR_ASSE=(
+        _F(MATRICE=CO('rigi'), OPTION='RIGI_MECA'),
+        _F(MATRICE=CO('mass'), OPTION='MASS_MECA'),
+        _F(MATRICE=CO('amor'), OPTION='AMOR_MECA'),
+    ),
+    VECT_ASSE=(
+        _F(VECTEUR=CO('vec_f'), OPTION='CHAR_MECA', CHARGE=carga_arm),
+    ),
+)
+
+# --- Analisis modal con TMD: 8 primeros modos (desdoblamiento de f1) ---------
+modos = CALC_MODES(
+    MATR_RIGI=rigi,
+    MATR_MASS=mass,
+    OPTION='PLUS_PETITE',
+    CALC_FREQ=_F(NMAX_FREQ=8),
+)
+
+modos = NORM_MODE(reuse=modos, MODE=modos, NORME='TRAN')
+
+tab_modos = RECU_TABLE(CO=modos, NOM_PARA=('FREQ', 'MASS_GENE'))
+IMPR_TABLE(TABLE=tab_modos, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=_F(RESULTAT=modos, TOUT_CHAM='OUI', TOUT_ORDRE='OUI'),
+)
+
+# --- Barrido armonico en frecuencia f en [1.0, 3.0] Hz (paso 0.01 Hz) --------
+l_freq = DEFI_LIST_REEL(
+    DEBUT=1.0,
+    INTERVALLE=_F(JUSQU_A=3.0, PAS=0.01),
+)
+
+harm = DYNA_VIBRA(
+    TYPE_CALCUL='HARM',
+    BASE_CALCUL='PHYS',
+    MODELE=modelo,
+    CHAM_MATER=mater,
+    CARA_ELEM=cara,
+    MATR_MASS=mass,
+    MATR_RIGI=rigi,
+    MATR_AMOR=amor,
+    LIST_FREQ=l_freq,
+    TOUT_CHAM='OUI',
+    EXCIT=_F(VECT_ASSE=vec_f, COEF_MULT=1.0),
+)
+
+# --- Exportacion de la FRF en tablero (centro) y recorrido en masa_tmd -------
+tab_frf = POST_RELEVE_T(
+    ACTION=(
+        _F(
+            OPERATION='EXTRACTION',
+            INTITULE='frf_acce_centro',
+            RESULTAT=harm,
+            NOM_CHAM='ACCE',
+            NOM_CMP=('DZ', ),
+            GROUP_NO=('centro', ),
+            FORMAT_C='MODULE',
+            TOUT_ORDRE='OUI',
+        ),
+        _F(
+            OPERATION='EXTRACTION',
+            INTITULE='frf_depl_centro',
+            RESULTAT=harm,
+            NOM_CHAM='DEPL',
+            NOM_CMP=('DZ', ),
+            GROUP_NO=('centro', ),
+            FORMAT_C='MODULE',
+            TOUT_ORDRE='OUI',
+        ),
+        _F(
+            OPERATION='EXTRACTION',
+            INTITULE='frf_depl_tmd',
+            RESULTAT=harm,
+            NOM_CHAM='DEPL',
+            NOM_CMP=('DZ', ),
+            GROUP_NO=('masa_tmd', ),
+            FORMAT_C='MODULE',
+            TOUT_ORDRE='OUI',
+        ),
+    )
+)
+
+IMPR_TABLE(TABLE=tab_frf, UNITE=27, FORMAT='TABLEAU', SEPARATEUR=',')
+
+FIN()

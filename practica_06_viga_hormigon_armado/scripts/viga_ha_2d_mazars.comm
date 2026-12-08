@@ -1,0 +1,359 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+"""Practica 6 MMC/TE: viga de hormigon armado a flexion.
+
+Ficha de la corrida
+-------------------
+- Practica: P06, de la viga 1D homogenea al dano Mazars 2D y flecha diferida.
+- Etapa:    3, modelo no lineal instantaneo (t = 0): hormigon con modelo de
+            dano isotropo de Mazars (RELATION='MAZARS' en C_PLAN) y armadura
+            elastoplastica (RELATION='VMIS_ISOT_LINE' en 2D_BARRE). Captura el
+            inicio de fisuracion en torno a q_fis ~ 27 kN/m2 (INST ~ 0,38),
+            el ascenso de la fibra neutra, el salto de tension en el acero
+            hacia ~200 MPa y el fuerte aumento de la flecha respecto al modelo
+            elastico.
+- Version:  Code_Aster v16.5.
+- Entrada:  UNITE=20 -> Mesh1_viga_2d.med (60x10 QUAD4 + 60 SEG2 embebidos).
+- Salidas:  UNITE=26 -> resultados_viga_2d_mazars.csv (curva carga-flecha
+            DY(INST) en centro_inf, dano maximo V1(INST) en hormigon, extremos
+            de SIXX en hormigon, axil N(INST) en armadura y reacciones finales);
+            UNITE=27 -> perfil_centro_2d_mazars.csv (perfil vertical en centro
+            de vano x = 3,0 m en INST = 1,0: SIXX, EPXX y V1);
+            UNITE=80 -> resu_viga_2d_mazars.rmed (fichero MED para ParaVis con
+            IMPR_NOM_VARI='NON').
+
+Unidades SI: E_c = 32,8e9 Pa, nu_c = 0,20, MAZARS (EPSD0 = 9,0e-5, AT = 0,85,
+BT = 12000,0, AC = 1,2, BC = 1500,0, K = 0,7); acero B500S (E_s = 200,0e9 Pa,
+nu_s = 0,30, f_y = 500,0e6 Pa, E_T = 2,0e9 Pa, A_s = 3,60e-3 m2/m);
+q = 70,0e3 N/m en rampa lineal de INST = 0,0 a INST = 1,0.
+"""
+
+DEBUT()
+
+# --- Malla y modelo bimaterial 2D (C_PLAN + 2D_BARRE) -----------------------
+mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+modelo = AFFE_MODELE(
+    MAILLAGE=mail,
+    AFFE=(
+        _F(
+            GROUP_MA=('hormigon', 'borde_sup'),
+            PHENOMENE='MECANIQUE',
+            MODELISATION='C_PLAN',
+        ),
+        _F(
+            GROUP_MA='armadura',
+            PHENOMENE='MECANIQUE',
+            MODELISATION='2D_BARRE',
+        ),
+    ),
+)
+
+cara = AFFE_CARA_ELEM(
+    MODELE=modelo,
+    BARRE=_F(
+        GROUP_MA='armadura',
+        SECTION='GENERALE',
+        CARA='A',
+        VALE=3.60e-3,
+    ),
+)
+
+# Hormigon C30/37 con ley de dano isotropo de Mazars (R7.01.08):
+# umbral EPSD0 = 9,0e-5 (~ f_ctm / E_c = 2,95 MPa / 32,8 GPa) y BT moderado
+# (12000) para evitar inestabilidades locales tipo snap-back bajo carga
+# controlada en la zona fisurada estabilizada por la armadura.
+hormigon = DEFI_MATERIAU(
+    ELAS=_F(E=32.8e9, NU=0.20, RHO=2500.0, ALPHA=0.0),
+    MAZARS=_F(
+        EPSD0=9.0e-5,
+        AT=0.85,
+        BT=5000.0,
+        AC=1.2,
+        BC=1500.0,
+        K=0.7,
+    ),
+)
+
+# Acero B500S elastoplastico con endurecimiento isotropo lineal.
+acero = DEFI_MATERIAU(
+    ELAS=_F(E=200.0e9, NU=0.30, RHO=7850.0, ALPHA=0.0),
+    ECRO_LINE=_F(D_SIGM_EPSI=2.0e9, SY=500.0e6),
+)
+
+mater = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=modelo,
+    AFFE=(
+        _F(GROUP_MA='hormigon', MATER=hormigon),
+        _F(GROUP_MA='armadura', MATER=acero),
+    ),
+)
+
+# Condiciones de contorno y carga nominal q = 70 kN/m (escalada por la rampa).
+bc = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    DDL_IMPO=(
+        _F(GROUP_NO='apoyo_izq', DX=0.0, DY=0.0),
+        _F(GROUP_NO='apoyo_der', DY=0.0),
+    ),
+)
+
+carga = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    FORCE_CONTOUR=_F(GROUP_MA='borde_sup', FY=-70.0e3),
+)
+
+# --- Rampa temporal y paso adaptativo ---------------------------------------
+# 25 pasos base (dt = 0,04) con subdivision automatica ante falta de
+# convergencia en la transicion de fisuracion (INST ~ 0,38).
+rampa = DEFI_FONCTION(NOM_PARA='INST', VALE=(0.0, 0.0, 1.0, 1.0))
+
+instantes_base = DEFI_LIST_REEL(
+    DEBUT=0.0,
+    INTERVALLE=_F(JUSQU_A=1.0, NOMBRE=25),
+)
+
+linst = DEFI_LIST_INST(
+    DEFI_LIST=_F(
+        LIST_INST=instantes_base,
+        PAS_MINI=1.0e-5,
+        PAS_MAXI=0.04,
+    ),
+    METHODE='AUTO',
+    ECHEC=_F(
+        EVENEMENT='ERREUR',
+        ACTION='DECOUPE',
+        SUBD_METHODE='MANUEL',
+        SUBD_PAS=4,
+        SUBD_NIVEAU=6,
+    ),
+)
+
+# --- Resolucion no lineal ---------------------------------------------------
+# Matriz elastica simetrica definida positiva (MATRICE='ELASTIQUE') con
+# busqueda lineal de cuerda (METHODE='CORDE'): evita matrices tangentes
+# indefinidas durante el reblandecimiento local de Mazars y converge de forma
+# robusta y rapida en una malla de 600 elementos.
+resu = STAT_NON_LINE(
+    MODELE=modelo,
+    CHAM_MATER=mater,
+    CARA_ELEM=cara,
+    EXCIT=(
+        _F(CHARGE=bc),
+        _F(CHARGE=carga, FONC_MULT=rampa),
+    ),
+    INCREMENT=_F(LIST_INST=linst),
+    COMPORTEMENT=(
+        _F(GROUP_MA='hormigon', RELATION='MAZARS', DEFORMATION='PETIT'),
+        _F(GROUP_MA='armadura', RELATION='VMIS_ISOT_LINE', DEFORMATION='PETIT'),
+    ),
+    NEWTON=_F(
+        PREDICTION='ELASTIQUE',
+        MATRICE='ELASTIQUE',
+        REAC_INCR=1,
+        REAC_ITER=0,
+    ),
+    RECH_LINEAIRE=_F(
+        METHODE='CORDE',
+        RHO_MIN=0.1,
+        RHO_MAX=1.2,
+        ITER_LINE_MAXI=3,
+    ),
+    CONVERGENCE=_F(
+        RESI_GLOB_RELA=1.0e-4,
+        ITER_GLOB_MAXI=300,
+    ),
+)
+
+# Campos nodales separados por grupo: VARI_NOEU se calcula exclusivamente sobre
+# hormigon para no mezclar el dano V1 de Mazars con la variable interna de la
+# armadura en los nodos compartidos de y = 0,05 m.
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    GROUP_MA='hormigon',
+    CONTRAINTE=('SIGM_ELNO', 'SIGM_NOEU'),
+    CRITERES=('SIEQ_NOEU', ),
+    DEFORMATION=('EPSI_NOEU', ),
+    VARI_INTERNE=('VARI_ELNO', 'VARI_NOEU'),
+)
+
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    GROUP_MA='armadura',
+    CONTRAINTE=('EFGE_ELNO', 'EFGE_NOEU'),
+)
+
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    FORCE=('REAC_NODA', ),
+)
+
+# --- Tablas de evolucion y resumen (UNITE=26) -------------------------------
+t_dy_centro = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='centro_inf',
+        NOM_CHAM='DEPL',
+        NOM_CMP=('DY', ),
+        INTITULE='dy_centro',
+    ),
+)
+
+t_dano_v1 = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=resu,
+        GROUP_MA='hormigon',
+        NOM_CHAM='VARI_NOEU',
+        NOM_CMP=('V1', ),
+        INTITULE='dano_v1',
+    ),
+)
+
+t_sixx_horm = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=resu,
+        GROUP_MA='hormigon',
+        NOM_CHAM='SIGM_NOEU',
+        NOM_CMP=('SIXX', ),
+        INTITULE='sixx_horm',
+    ),
+)
+
+t_n_arm = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=resu,
+        GROUP_MA='armadura',
+        NOM_CHAM='EFGE_NOEU',
+        NOM_CMP=('N', ),
+        INTITULE='n_armadura',
+    ),
+)
+
+t_n_arm_cen = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='centro_arm',
+        NOM_CHAM='EFGE_NOEU',
+        NOM_CMP=('N', ),
+        INTITULE='n_arm_centro',
+    ),
+)
+
+t_reac_izq = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='apoyo_izq',
+        INST=1.0,
+        NOM_CHAM='REAC_NODA',
+        NOM_CMP=('DY', ),
+        INTITULE='reac_izq',
+    ),
+)
+
+t_reac_der = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='apoyo_der',
+        INST=1.0,
+        NOM_CHAM='REAC_NODA',
+        NOM_CMP=('DY', ),
+        INTITULE='reac_der',
+    ),
+)
+
+IMPR_TABLE(TABLE=t_dy_centro, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_dano_v1, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_sixx_horm, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_n_arm, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_n_arm_cen, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_reac_izq, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=t_reac_der, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+
+# --- Perfil vertical en centro de vano x = 3,0 m, INST = 1,0 (UNITE=27) -----
+t_perf_sixx = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=1.0,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='perfil_sixx_maz',
+        TYPE='SEGMENT',
+        NB_POINTS=21,
+        COOR_ORIG=(3.0, 0.0),
+        COOR_EXTR=(3.0, 0.50),
+    ),
+)
+
+t_perf_epxx = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=1.0,
+    NOM_CHAM='EPSI_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='perfil_epxx_maz',
+        TYPE='SEGMENT',
+        NB_POINTS=21,
+        COOR_ORIG=(3.0, 0.0),
+        COOR_EXTR=(3.0, 0.50),
+    ),
+)
+
+t_perf_dano = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=1.0,
+    NOM_CHAM='VARI_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='perfil_dano_maz',
+        TYPE='SEGMENT',
+        NB_POINTS=21,
+        COOR_ORIG=(3.0, 0.0),
+        COOR_EXTR=(3.0, 0.50),
+    ),
+)
+
+IMPR_TABLE(
+    TABLE=t_perf_sixx,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'SIXX'),
+)
+IMPR_TABLE(
+    TABLE=t_perf_epxx,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'EPXX'),
+)
+IMPR_TABLE(
+    TABLE=t_perf_dano,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'V1'),
+)
+
+# --- Salida MED para ParaVis (UNITE=80) -------------------------------------
+# IMPR_NOM_VARI='NON' mantiene el nombre literal V1 para el dano de Mazars.
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=_F(
+        RESULTAT=resu,
+        TOUT_CHAM='OUI',
+        TOUT_ORDRE='OUI',
+        IMPR_NOM_VARI='NON',
+    ),
+)
+
+FIN()

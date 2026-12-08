@@ -1,0 +1,34 @@
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 0000005d CALCULE LE 08/12/2026 A 12:47:53 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,NOEUD,RESU,NOM_CHAM,NUME_ORDRE,INST,ABSC_CURV,COOR_X,COOR_Y,COOR_Z,DZ
+centro_sc       ,N1      ,0000000a,DEPL            ,           1, 0.00000E+00, 0.00000E+00, 1.60000E+01, 1.50000E+00, 0.00000E+00,-6.15581E-02
+centro_tot      ,N1      ,00000032,DEPL            ,           1, 0.00000E+00, 0.00000E+00, 1.60000E+01, 1.50000E+00, 0.00000E+00,-1.37302E-01
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 0000005e CALCULE LE 08/12/2026 A 12:47:53 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,RESU,NOM_CHAM,NUME_ORDRE,INST,EXTREMA,NOEUD,CMP,VALE
+dz_ext_sc       ,0000000a,DEPL            ,           1, 0.00000E+00,MAX     ,N3      ,DZ      , 0.00000E+00
+dz_ext_sc       ,0000000a,DEPL            ,           1, 0.00000E+00,MIN     ,N1      ,DZ      ,-6.15581E-02
+dz_ext_sc       ,0000000a,DEPL            ,           1, 0.00000E+00,MAXI_ABS,N1      ,DZ      , 6.15581E-02
+dz_ext_sc       ,0000000a,DEPL            ,           1, 0.00000E+00,MINI_ABS,N3      ,DZ      , 0.00000E+00
+dz_ext_tot      ,00000032,DEPL            ,           1, 0.00000E+00,MAX     ,N3      ,DZ      , 0.00000E+00
+dz_ext_tot      ,00000032,DEPL            ,           1, 0.00000E+00,MIN     ,N1      ,DZ      ,-1.37302E-01
+dz_ext_tot      ,00000032,DEPL            ,           1, 0.00000E+00,MAXI_ABS,N1      ,DZ      , 1.37302E-01
+dz_ext_tot      ,00000032,DEPL            ,           1, 0.00000E+00,MINI_ABS,N3      ,DZ      , 0.00000E+00
+mfy_vigas_tot   ,00000032,EFGE_NOEU       ,           1, 0.00000E+00,MAX     ,N8      ,MFY     , 1.70027E+06
+mfy_vigas_tot   ,00000032,EFGE_NOEU       ,           1, 0.00000E+00,MIN     ,N4      ,MFY     ,-1.70027E+06
+mfy_vigas_tot   ,00000032,EFGE_NOEU       ,           1, 0.00000E+00,MAXI_ABS,N8      ,MFY     , 1.70027E+06
+mfy_vigas_tot   ,00000032,EFGE_NOEU       ,           1, 0.00000E+00,MINI_ABS,N6      ,MFY     , 1.16032E+03
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 0000005f CALCULE LE 08/12/2026 A 12:47:53 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,RESU,NOM_CHAM,NUME_ORDRE,INST,DZ
+reac_izq_tot    ,00000032,REAC_NODA       ,           1, 0.00000E+00, 4.28765E+05
+reac_der_tot    ,00000032,REAC_NODA       ,           1, 0.00000E+00, 4.28765E+05
+

@@ -1,30 +1,32 @@
 # -*- coding: utf-8 -*-
-"""Práctica 3 MMC: muro en ménsula 3D con relleno de altura parabólica.
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+"""Practica 3 MMC: muro en mensula 3D con relleno de altura parabolica.
 
 Ficha de la corrida
 -------------------
-- Práctica: P03, evolución a 3D de la Práctica 2 (semimodelo simétrico en
+- Practica: P03, evolucion a 3D de la Practica 2 (semimodelo simetrico en
   z = 0, longitud total L_z = 24.0 m -> z en [0.0, 12.0] m).
 - Etapa:    2, elastoplasticidad incremental 3D bimaterial con STAT_NON_LINE:
-  el muro de hormigón mantiene comportamiento elástico (ELAS) mientras el
-  terreno de cimentación y el relleno parabólico (suelo) siguen la ley de
-  Mohr-Coulomb con flujo no asociado (PHI = 30°, ANGDIL = 10°). Las cargas se
+  el muro de hormigon mantiene comportamiento elastico (ELAS) mientras el
+  terreno de cimentacion y el relleno parabolico (suelo) siguen la ley de
+  Mohr-Coulomb con flujo no asociado (PHI = 30 deg, ANGDIL = 10 deg). Las cargas se
   aplican de forma secuencial mediante dos rampas (rampa_g en [0, 0.5] para
-  peso propio geoestático; rampa_q en [0.5, 1.0] para sobrecarga superficial
-  q = 20 kPa) con subdivisión automática de paso ante error de convergencia.
-- Versión:  Code_Aster 15.x / 16.x.
+  peso propio geoestatico; rampa_q en [0.5, 1.0] para sobrecarga superficial
+  q = 20 kPa) con subdivision automatica de paso ante error de convergencia.
+- Version:  Code_Aster 15.x / 16.x.
 - Entrada:  UNITE=20, malla MED 3D conforme Mesh1_muro_3d.med generada por
   muro_3d_geom_smesh.py.
 - Salidas:  UNITE=26 -> resultados_muro_3d_mc.csv (extremos de VMIS, V1 y V2
   en suelo y desplazamientos de coronacion_centro y coronacion_extremo);
-  UNITE=27, 28, 29 -> perfiles verticales en el trasdós (x = 1.85 m) en
+  UNITE=27, 28, 29 -> perfiles verticales en el trasdos (x = 1.85 m) en
   z = 0.0, z = 6.0 y z = 11.5 m en INST = 1.0 con SIGM_NOEU y VARI_NOEU;
-  UNITE=80 -> muro_3d_mc.rmed (con IMPR_NOM_VARI='NON' para aislar la cuña
-  plástica 3D en V2 con extraer_cuna_3d_paravis.py).
+  UNITE=80 -> muro_3d_mc.rmed (con IMPR_NOM_VARI='NON' para aislar la cuna
+  plastica 3D en V2 con extraer_cuna_3d_paravis.py).
 
-Unidades SI: hormigón E = 30.0e9 Pa, nu = 0.20, rho = 2500 kg/m3; suelo
-E = 50.0e6 Pa, nu = 0.30, rho = 1900 kg/m3, c = 15.0e3 Pa, phi = 30.0°,
-psi = 10.0°; g = 9.81 m/s2; q = -20.0e3 N/m2 sobre sobrecarga_3d.
+Unidades SI: hormigon E = 30.0e9 Pa, nu = 0.20, rho = 2500 kg/m3; suelo
+E = 50.0e6 Pa, nu = 0.30, rho = 1900 kg/m3, c = 15.0e3 Pa, phi = 30.0 deg,
+psi = 10.0 deg; g = 9.81 m/s2; q = -20.0e3 N/m2 sobre sobrecarga_3d.
 """
 
 DEBUT()
@@ -36,7 +38,7 @@ modelo = AFFE_MODELE(MAILLAGE=mail,
                      AFFE=_F(TOUT='OUI', PHENOMENE='MECANIQUE',
                              MODELISATION='3D'))
 
-# --- Materiales (idénticos a la Práctica 2) ----------------------------------
+# --- Materiales (identicos a la Practica 2) ----------------------------------
 horm = DEFI_MATERIAU(ELAS=_F(E=30.0e9, NU=0.20, RHO=2500.0, ALPHA=0.0))
 
 suel = DEFI_MATERIAU(ELAS=_F(E=50.0e6, NU=0.30, RHO=1900.0, ALPHA=0.0),
@@ -47,7 +49,7 @@ mater = AFFE_MATERIAU(MAILLAGE=mail, MODELE=modelo,
                       AFFE=(_F(GROUP_MA='hormigon', MATER=horm),
                             _F(GROUP_MA='suelo', MATER=suel)))
 
-# --- Rampas secuenciales y discretización temporal adaptativa ----------------
+# --- Rampas secuenciales y discretizacion temporal adaptativa ----------------
 rampa_g = DEFI_FONCTION(NOM_PARA='INST',
                         VALE=(0.0, 0.0, 0.5, 1.0, 1.0, 1.0))
 rampa_q = DEFI_FONCTION(NOM_PARA='INST',
@@ -78,7 +80,7 @@ bc_carga = AFFE_CHAR_MECA(MODELE=modelo,
                           FORCE_FACE=_F(GROUP_MA='sobrecarga_3d',
                                         FY=-20.0e3))
 
-# --- Resolución no lineal 3D bimaterial --------------------------------------
+# --- Resolucion no lineal 3D bimaterial --------------------------------------
 resu = STAT_NON_LINE(MODELE=modelo, CHAM_MATER=mater,
                      EXCIT=(_F(CHARGE=bc_geo),
                             _F(CHARGE=bc_peso, FONC_MULT=rampa_g),
@@ -100,7 +102,7 @@ resu = CALC_CHAMP(reuse=resu, RESULTAT=resu,
                   DEFORMATION=('EPSI_NOEU', ),
                   VARI_INTERNE=('VARI_NOEU', ))
 
-# --- Tablas globales: extremos de V1, V2, VMIS y coronación centro/extremo ---
+# --- Tablas globales: extremos de V1, V2, VMIS y coronacion centro/extremo ---
 # Unidad 26 (resultados_muro_3d_mc.csv) asociada desde AsterStudy o .export.
 
 tab_ext = POST_RELEVE_T(ACTION=(
@@ -139,8 +141,8 @@ IMPR_TABLE(TABLE=tab_ext, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
 IMPR_TABLE(TABLE=tab_cor_centro, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
 IMPR_TABLE(TABLE=tab_cor_extremo, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
 
-# --- Tres cortes verticales en el trasdós en INST = 1.0 (x = 1.85 m) ---------
-# 1) Sección central z = 0.0 m: y en [0.0, 6.0] m
+# --- Tres cortes verticales en el trasdos en INST = 1.0 (x = 1.85 m) ---------
+# 1) Seccion central z = 0.0 m: y en [0.0, 6.0] m
 # Unidad 27 (perfil_trasdos_3d_mc_z0.csv) asociada desde AsterStudy o .export.
 
 tab_z0_s = MACR_LIGN_COUPE(
@@ -162,7 +164,7 @@ IMPR_TABLE(TABLE=tab_z0_v, UNITE=27, FORMAT='TABLEAU', SEPARATEUR=',',
            NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'COOR_Z',
                      'V1', 'V2', 'V3'))
 
-# 2) Sección intermedia z = 6.0 m: y en [0.0, 5.125] m
+# 2) Seccion intermedia z = 6.0 m: y en [0.0, 5.125] m
 # Unidad 28 (perfil_trasdos_3d_mc_z6.csv) asociada desde AsterStudy o .export.
 
 tab_z6_s = MACR_LIGN_COUPE(
@@ -184,7 +186,7 @@ IMPR_TABLE(TABLE=tab_z6_v, UNITE=28, FORMAT='TABLEAU', SEPARATEUR=',',
            NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'COOR_Z',
                      'V1', 'V2', 'V3'))
 
-# 3) Sección próxima al extremo z = 11.5 m: y en [0.0, 2.785] m (h = 2.7856 m)
+# 3) Seccion proxima al extremo z = 11.5 m: y en [0.0, 2.785] m (h = 2.7856 m)
 # Unidad 29 (perfil_trasdos_3d_mc_z115.csv) asociada desde AsterStudy o .export.
 
 tab_z115_s = MACR_LIGN_COUPE(
@@ -206,7 +208,7 @@ IMPR_TABLE(TABLE=tab_z115_v, UNITE=29, FORMAT='TABLEAU', SEPARATEUR=',',
            NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'COOR_Z',
                      'V1', 'V2', 'V3'))
 
-# --- Archivo MED 3D para ParaVis (cuña plástica en V2) -----------------------
+# --- Archivo MED 3D para ParaVis (cuna plastica en V2) -----------------------
 IMPR_RESU(FORMAT='MED', UNITE=80,
           RESU=_F(RESULTAT=resu, TOUT_CHAM='OUI', TOUT_ORDRE='OUI',
                   IMPR_NOM_VARI='NON'))

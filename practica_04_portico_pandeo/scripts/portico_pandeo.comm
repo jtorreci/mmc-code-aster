@@ -1,0 +1,211 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+# =============================================================================
+# Practica 4 - Etapa 3: Analisis de pandeo lineal (Euler / MODE_FLAMB)
+# Code_Aster v16.5 (Salome-Meca v2023)
+#
+# Modelo:
+#   - Misma malla, secciones (HEB 140 / IPE 240) y condiciones de contorno
+#     en plano XY que la Etapa 2 (portico_lineal.comm).
+#   - Carga vertical de referencia: P_ref = 100 kN en cabeza de cada pilar.
+#   - Extraccion de los 4 primeros modos de pandeo en el plano XY mediante
+#     CALC_MODES (TYPE_RESU='MODE_FLAMB', OPTION='PLUS_PETITE').
+#   - Nota de signos Code_Aster: la ecuacion de autovalores se formula como
+#     (K - CHAR_CRIT * K_g) * phi = 0; bajo compresion (N < 0, K_g < 0),
+#     CHAR_CRIT resulta negativo y P_cr = |CHAR_CRIT| * P_ref.
+#
+# Unidades logicas (.export / AsterStudy):
+#   UNITE=20 -> entrada Mesh1_portico.med
+#   UNITE=26 -> salida resultados_portico_pandeo.csv
+#   UNITE=80 -> salida portico_pandeo.rmed
+# =============================================================================
+
+DEBUT()
+
+# 1. Lectura de malla 1D SEG2
+malla = LIRE_MAILLAGE(UNITE=20, FORMAT='MED')
+
+# 2. Modelo mecanico de vigas de Timoshenko (POU_D_T)
+modelo = AFFE_MODELE(
+    MAILLAGE=malla,
+    AFFE=_F(
+        TOUT='OUI',
+        PHENOMENE='MECANIQUE',
+        MODELISATION='POU_D_T',
+    ),
+)
+
+# 3. Material elastico lineal: acero S275
+acero = DEFI_MATERIAU(
+    ELAS=_F(
+        E=210.0e9,
+        NU=0.30,
+        RHO=7850.0,
+        ALPHA=0.0,
+    ),
+)
+
+campo_mat = AFFE_MATERIAU(
+    MAILLAGE=malla,
+    AFFE=_F(TOUT='OUI', MATER=acero),
+)
+
+# 4. Caracteristicas seccionales (HEB 140 pilares, IPE 240 dintel) y orientacion
+cara_elem = AFFE_CARA_ELEM(
+    MODELE=modelo,
+    POUTRE=(
+        _F(
+            GROUP_MA=('pilar_izq', 'pilar_der'),
+            SECTION='GENERALE',
+            CARA=('A', 'IY', 'IZ', 'JX', 'AY', 'AZ', 'RY', 'RZ'),
+            VALE=(
+                42.96e-4,
+                549.7e-8,
+                1509.0e-8,
+                20.06e-8,
+                3.2844,
+                1.430,
+                0.070,
+                0.070,
+            ),
+        ),
+        _F(
+            GROUP_MA='dintel',
+            SECTION='GENERALE',
+            CARA=('A', 'IY', 'IZ', 'JX', 'AY', 'AZ', 'RY', 'RZ'),
+            VALE=(
+                39.12e-4,
+                283.6e-8,
+                3892.0e-8,
+                12.88e-8,
+                2.0439,
+                1.665,
+                0.120,
+                0.060,
+            ),
+        ),
+    ),
+    ORIENTATION=(
+        _F(GROUP_MA=('pilar_izq', 'pilar_der'), CARA='VECT_Y', VALE=(-1.0, 0.0, 0.0)),
+        _F(GROUP_MA='dintel', CARA='VECT_Y', VALE=(0.0, 1.0, 0.0)),
+    ),
+)
+
+# 5. Condiciones de contorno: restriccion al plano XY + bases empotradas
+bc_dir = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    DDL_IMPO=(
+        _F(TOUT='OUI', DZ=0.0, DRX=0.0, DRY=0.0),
+        _F(GROUP_NO=('base_izq', 'base_der'), DX=0.0, DY=0.0, DRZ=0.0),
+    ),
+)
+
+# 6. Estado tensional de referencia bajo carga vertical P_ref = 100 kN/pilar
+carga_ref = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    FORCE_NODALE=(
+        _F(GROUP_NO='nudo_izq', FY=-100.0e3),
+        _F(GROUP_NO='nudo_der', FY=-100.0e3),
+    ),
+)
+
+resu_ref = MECA_STATIQUE(
+    MODELE=modelo,
+    CHAM_MATER=campo_mat,
+    CARA_ELEM=cara_elem,
+    EXCIT=(
+        _F(CHARGE=bc_dir),
+        _F(CHARGE=carga_ref),
+    ),
+)
+
+# Extraccion del campo de esfuerzos generalizados en puntos de Gauss (SIEF_ELGA)
+sief_ref = CREA_CHAMP(
+    TYPE_CHAM='ELGA_SIEF_R',
+    OPERATION='EXTR',
+    RESULTAT=resu_ref,
+    NOM_CHAM='SIEF_ELGA',
+    NUME_ORDRE=1,
+)
+
+# 7. Matrices elementales y ensamblaje de rigidez elastica (K) y geometrica (K_g)
+mat_k_el = CALC_MATR_ELEM(
+    OPTION='RIGI_MECA',
+    MODELE=modelo,
+    CHAM_MATER=campo_mat,
+    CARA_ELEM=cara_elem,
+    CHARGE=bc_dir,
+)
+
+mat_kg_el = CALC_MATR_ELEM(
+    OPTION='RIGI_GEOM',
+    MODELE=modelo,
+    CARA_ELEM=cara_elem,
+    SIEF_ELGA=sief_ref,
+)
+
+num_ddl = NUME_DDL(MATR_RIGI=mat_k_el)
+
+mat_k = ASSE_MATRICE(MATR_ELEM=mat_k_el, NUME_DDL=num_ddl)
+mat_kg = ASSE_MATRICE(MATR_ELEM=mat_kg_el, NUME_DDL=num_ddl)
+
+# 8. Resolucion del problema de autovalores de pandeo lineal (4 primeros modos)
+mod_flamb = CALC_MODES(
+    TYPE_RESU='MODE_FLAMB',
+    MATR_RIGI=mat_k,
+    MATR_RIGI_GEOM=mat_kg,
+    OPTION='PLUS_PETITE',
+    CALC_CHAR_CRIT=_F(NMAX_CHAR_CRIT=4),
+)
+
+# Normalizacion a desplazamiento traslacional maximo unitario para visualizacion
+mod_flamb = NORM_MODE(
+    reuse=mod_flamb,
+    MODE=mod_flamb,
+    NORME='TRAN',
+)
+
+# 9. Extraccion de factores criticos CHAR_CRIT y formas modales en UNITE=26
+tab_crit = RECU_TABLE(
+    CO=mod_flamb,
+    NOM_PARA=('CHAR_CRIT',),
+)
+
+tab_modos = POST_RELEVE_T(
+    ACTION=_F(
+        INTITULE='modos_nudos',
+        RESULTAT=mod_flamb,
+        NOM_CHAM='DEPL',
+        GROUP_NO=('nudo_izq', 'nudo_der', 'centro_dintel'),
+        NOM_CMP=('DX', 'DY', 'DRZ'),
+        OPERATION='EXTRACTION',
+    ),
+)
+
+IMPR_TABLE(
+    TABLE=tab_crit,
+    UNITE=26,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+)
+
+IMPR_TABLE(
+    TABLE=tab_modos,
+    UNITE=26,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+)
+
+# 10. Exportacion de modos de pandeo MED para ParaVis (UNITE=80)
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=_F(
+        RESULTAT=mod_flamb,
+        TOUT_CHAM='OUI',
+        TOUT_ORDRE='OUI',
+    ),
+)
+
+FIN()

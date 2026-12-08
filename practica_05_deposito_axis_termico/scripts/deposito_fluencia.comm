@@ -1,0 +1,383 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+"""Practica 5 MMC/TE: relajacion por fluencia (LEMAITRE) bajo presion y termica.
+
+Ficha de la corrida
+-------------------
+- Practica: P05, deposito cilindrico de hormigon armado en axisimetria (AXIS).
+- Etapa:    4 (modelo avanzado diferido - fluencia/relajacion), base empotrada
+            (DX = DY = 0 en base) + presion hidrostatica + gradiente termico
+            (Delta T = 20 K) aplicados en rampa rapida sobre t en [0, 1] y
+            mantenidos constantes durante t en [1, 100], resuelto con
+            STAT_NON_LINE y ley viscoplastica de Norton-Bailey (LEMAITRE con
+            N = 1.0, UN_SUR_M = 0.0 -> fluido de Maxwell lineal).
+- Version:  Code_Aster v16.5 (fichero de comandos de lote).
+- Entrada:  UNITE=20 -> Mesh1_deposito.med (malla estructurada 6 x 50 QUAD4).
+            Grupos utilizados: base, cara_int, cara_ext (EDGE); pie_int,
+            pie_ext, media_ext (NODE).
+- Salidas:  UNITE=26 -> historia_fluencia.csv (evolucion temporal en t en
+            [0, 100] de SIXX, SIYY y SIZZ en pie_ext, media_ext y pie_int,
+            DX en media_ext, y extremos de VMIS y deformacion de fluencia V1).
+            UNITE=27 -> perfil_fluencia_final.csv (perfiles verticales en
+            cara_int y cara_ext, mas perfil radial a media altura y = 2.5 m,
+            en los instantes INST = 1.0 y INST = 100.0).
+            UNITE=80 -> deposito_fluencia.rmed (resultados MED con
+            IMPR_NOM_VARI='NON' para ParaVis).
+            UNITE=6  -> copia de resumen en el log de ejecucion.
+
+Calibracion de la fluencia lineal tipo Maxwell (LEMAITRE):
+- N = 1.0, UN_SUR_M = 0.0, UN_SUR_K = 1 / (E * tau_uni) = 1.333333333333e-12
+  Pa^-1 s^-1 -> tiempo caracteristico de relajacion uniaxial:
+      tau_uni = 1 / (E * UN_SUR_K) = 25.0 unidades de tiempo.
+- Bajo tension termica equibiaxial coartada (sigma_yy = sigma_theta, sigma_rr = 0),
+  el flujo desviador de Lemaitre produce un tiempo caracteristico biaxial:
+      tau_biax = 2*(1 - nu) * tau_uni = 1.6 * 25.0 = 40.0 unidades de tiempo.
+- Entre t = 1 y t = 100 (Delta t = 99), las tensiones termicas impuestas se
+  relajan aproximadamente un 91.6 % (exp(-99/40) = 0.0842), mientras que el
+  esfuerzo circunferencial de equilibrio N_theta(y) = p(y)*R exigido por la
+  presion hidrostatica NO se relaja.
+"""
+
+DEBUT()
+
+# --- 1. Malla y modelos termico y mecanico axisimetricos ---------------------
+mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+mod_th = AFFE_MODELE(
+    MAILLAGE=mail,
+    AFFE=_F(TOUT='OUI', PHENOMENE='THERMIQUE', MODELISATION='AXIS'),
+)
+
+mod_mec = AFFE_MODELE(
+    MAILLAGE=mail,
+    AFFE=_F(TOUT='OUI', PHENOMENE='MECANIQUE', MODELISATION='AXIS'),
+)
+
+# --- 2. Material: hormigon termo-viscoelastico (ELAS + THER + LEMAITRE) ------
+# RHO_CP = 1.0e-3 J/(m3*K) garantiza difusion cuasiestacionaria durante la
+# rampa t en [0, 1] (constante termica ~ 5.7e-6 << dt = 0.1), reproduciendo a
+# t = 1.0 el perfil estacionario exacto de la etapa 3.
+hormigon = DEFI_MATERIAU(
+    ELAS=_F(E=30.0e9, NU=0.20, RHO=2500.0, ALPHA=1.0e-5),
+    THER=_F(LAMBDA=1.6, RHO_CP=1.0e-3),
+    LEMAITRE=_F(N=1.0, UN_SUR_K=1.333333333333e-12, UN_SUR_M=0.0),
+)
+
+# --- 3. Discretizacion temporal comun (rampa [0, 1] + meseta [1, 100]) -------
+l_inst_base = DEFI_LIST_REEL(
+    DEBUT=0.0,
+    INTERVALLE=(
+        _F(JUSQU_A=1.0, NOMBRE=10),
+        _F(JUSQU_A=10.0, NOMBRE=9),
+        _F(JUSQU_A=100.0, NOMBRE=30),
+    ),
+)
+
+# --- 4. Evolucion termica (rampa en [0, 1] y meseta constante en [1, 100]) ---
+mat_th = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=mod_th,
+    AFFE=_F(TOUT='OUI', MATER=hormigon),
+)
+
+f_tint = DEFI_FONCTION(
+    NOM_PARA='INST',
+    VALE=(0.0, 20.0, 1.0, 20.0, 100.0, 20.0),
+    PROL_GAUCHE='CONSTANT',
+    PROL_DROITE='CONSTANT',
+)
+
+f_text = DEFI_FONCTION(
+    NOM_PARA='INST',
+    VALE=(0.0, 20.0, 1.0, 0.0, 100.0, 0.0),
+    PROL_GAUCHE='CONSTANT',
+    PROL_DROITE='CONSTANT',
+)
+
+bc_th = AFFE_CHAR_THER_F(
+    MODELE=mod_th,
+    TEMP_IMPO=(
+        _F(GROUP_MA='cara_int', TEMP=f_tint),
+        _F(GROUP_MA='cara_ext', TEMP=f_text),
+    ),
+)
+
+res_th = THER_LINEAIRE(
+    MODELE=mod_th,
+    CHAM_MATER=mat_th,
+    EXCIT=_F(CHARGE=bc_th),
+    TYPE_CALCUL='TRAN',
+    INCREMENT=_F(LIST_INST=l_inst_base),
+    ETAT_INIT=_F(VALE=20.0),
+    PARM_THETA=1.0,
+)
+
+# --- 5. Material mecanico con acoplamiento termico (AFFE_VARC) ---------------
+mat_mec = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=mod_mec,
+    AFFE=_F(TOUT='OUI', MATER=hormigon),
+    AFFE_VARC=_F(
+        TOUT='OUI',
+        NOM_VARC='TEMP',
+        EVOL=res_th,
+        VALE_REF=20.0,
+        PROL_GAUCHE='CONSTANT',
+        PROL_DROITE='CONSTANT',
+    ),
+)
+
+# --- 6. Condiciones de contorno mecanicas y rampa de presion hidrostatica ----
+bc_emp = AFFE_CHAR_MECA(
+    MODELE=mod_mec,
+    DDL_IMPO=_F(GROUP_MA='base', DX=0.0, DY=0.0),
+)
+
+p_hidro = DEFI_FONCTION(
+    NOM_PARA='Y',
+    VALE=(0.0, 49050.0, 5.0, 0.0),
+    PROL_GAUCHE='CONSTANT',
+    PROL_DROITE='CONSTANT',
+)
+
+carga_hidro = AFFE_CHAR_MECA_F(
+    MODELE=mod_mec,
+    PRES_REP=_F(GROUP_MA='cara_int', PRES=p_hidro),
+)
+
+rampa_hidro = DEFI_FONCTION(
+    NOM_PARA='INST',
+    VALE=(0.0, 0.0, 1.0, 1.0, 100.0, 1.0),
+    PROL_GAUCHE='CONSTANT',
+    PROL_DROITE='CONSTANT',
+)
+
+# --- 7. Resolucion no lineal diferida con fluencia LEMAITRE ------------------
+linst = DEFI_LIST_INST(
+    DEFI_LIST=_F(LIST_INST=l_inst_base, PAS_MINI=1.0e-4, PAS_MAXI=5.0),
+    METHODE='AUTO',
+    ECHEC=_F(
+        EVENEMENT='ERREUR',
+        ACTION='DECOUPE',
+        SUBD_METHODE='MANUEL',
+        SUBD_PAS=4,
+        SUBD_NIVEAU=5,
+    ),
+)
+
+resu = STAT_NON_LINE(
+    MODELE=mod_mec,
+    CHAM_MATER=mat_mec,
+    EXCIT=(
+        _F(CHARGE=bc_emp),
+        _F(CHARGE=carga_hidro, FONC_MULT=rampa_hidro),
+    ),
+    INCREMENT=_F(LIST_INST=linst),
+    COMPORTEMENT=_F(
+        RELATION='LEMAITRE',
+        DEFORMATION='PETIT',
+    ),
+    NEWTON=_F(MATRICE='TANGENTE', REAC_ITER=1),
+    CONVERGENCE=_F(
+        RESI_GLOB_RELA=1.0e-6,
+        ITER_GLOB_MAXI=20,
+    ),
+)
+
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    CONTRAINTE=('SIGM_NOEU', ),
+    CRITERES=('SIEQ_NOEU', ),
+    DEFORMATION=('EPSI_NOEU', ),
+    VARI_INTERNE=('VARI_NOEU', ),
+)
+
+# --- 8. Historia temporal de tensiones, desplazamientos y fluencia (UNITE=26)
+t_hist_pie_ext = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='pie_ext',
+        NOM_CHAM='SIGM_NOEU',
+        NOM_CMP=('SIXX', 'SIYY', 'SIZZ'),
+        TOUT_ORDRE='OUI',
+        INTITULE='flu_hist_pie_ext',
+    ),
+)
+
+t_hist_med_ext = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='media_ext',
+        NOM_CHAM='SIGM_NOEU',
+        NOM_CMP=('SIXX', 'SIYY', 'SIZZ'),
+        TOUT_ORDRE='OUI',
+        INTITULE='flu_hist_med_e',
+    ),
+)
+
+t_hist_pie_int = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='pie_int',
+        NOM_CHAM='SIGM_NOEU',
+        NOM_CMP=('SIXX', 'SIYY', 'SIZZ'),
+        TOUT_ORDRE='OUI',
+        INTITULE='flu_hist_pie_int',
+    ),
+)
+
+t_hist_dx_med = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        RESULTAT=resu,
+        GROUP_NO='media_ext',
+        NOM_CHAM='DEPL',
+        NOM_CMP=('DX', 'DY'),
+        TOUT_ORDRE='OUI',
+        INTITULE='flu_hist_dx_me',
+    ),
+)
+
+t_hist_v1_max = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=resu,
+        TOUT='OUI',
+        NOM_CHAM='VARI_NOEU',
+        NOM_CMP=('V1', ),
+        TOUT_ORDRE='OUI',
+        INTITULE='flu_hist_v1_ext',
+    ),
+)
+
+t_hist_vmis_max = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        RESULTAT=resu,
+        TOUT='OUI',
+        NOM_CHAM='SIEQ_NOEU',
+        NOM_CMP=('VMIS', ),
+        TOUT_ORDRE='OUI',
+        INTITULE='flu_hist_vmis',
+    ),
+)
+
+for tabla in (
+    t_hist_pie_ext,
+    t_hist_med_ext,
+    t_hist_pie_int,
+    t_hist_dx_med,
+    t_hist_v1_max,
+    t_hist_vmis_max,
+):
+    IMPR_TABLE(TABLE=tabla, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+
+# Resumen compacto en el log de corrida (UNITE=6)
+IMPR_TABLE(TABLE=t_hist_med_ext, UNITE=6, FORMAT='TABLEAU')
+IMPR_TABLE(TABLE=t_hist_pie_ext, UNITE=6, FORMAT='TABLEAU')
+
+# --- 9. Perfiles verticales y radiales en t = 1.0 y t = 100.0 (UNITE=27) -----
+t_ext_t1 = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=1.0,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='flu_cara_ext_t1',
+        TYPE='SEGMENT',
+        NB_POINTS=51,
+        COOR_ORIG=(6.30, 0.0),
+        COOR_EXTR=(6.30, 5.0),
+    ),
+)
+
+t_ext_t100 = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=100.0,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='flu_c_ext_t100',
+        TYPE='SEGMENT',
+        NB_POINTS=51,
+        COOR_ORIG=(6.30, 0.0),
+        COOR_EXTR=(6.30, 5.0),
+    ),
+)
+
+t_int_t100 = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=100.0,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='flu_c_int_t100',
+        TYPE='SEGMENT',
+        NB_POINTS=51,
+        COOR_ORIG=(6.0, 0.0),
+        COOR_EXTR=(6.0, 5.0),
+    ),
+)
+
+# Perfiles radiales a media altura y = 2.5 m en t = 1.0 y t = 100.0 para
+# demostrar la invarianza de la resultante circunferencial N_theta = p(2.5)*R
+# frente a la relajacion casi total del gradiente termico en el espesor.
+t_rad_t1 = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=1.0,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='flu_rad_y25_t1',
+        TYPE='SEGMENT',
+        NB_POINTS=7,
+        COOR_ORIG=(6.0, 2.5),
+        COOR_EXTR=(6.30, 2.5),
+    ),
+)
+
+t_rad_t100 = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    INST=100.0,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='flu_rad_y25_t100',
+        TYPE='SEGMENT',
+        NB_POINTS=7,
+        COOR_ORIG=(6.0, 2.5),
+        COOR_EXTR=(6.30, 2.5),
+    ),
+)
+
+for tabla in (t_ext_t1, t_ext_t100, t_int_t100, t_rad_t1, t_rad_t100):
+    IMPR_TABLE(
+        TABLE=tabla,
+        UNITE=27,
+        FORMAT='TABLEAU',
+        SEPARATEUR=',',
+        NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'SIXX', 'SIYY', 'SIZZ'),
+    )
+
+# --- 10. Exportacion MED para ParaVis (UNITE=80) -----------------------------
+# IMPR_NOM_VARI='NON' es obligatorio cuando VARI_NOEU esta presente para que
+# ParaVis muestre los nombres literales V1, V2, ...
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=(
+        _F(
+            RESULTAT=resu,
+            TOUT_CHAM='OUI',
+            TOUT_ORDRE='OUI',
+            IMPR_NOM_VARI='NON',
+        ),
+        _F(
+            RESULTAT=res_th,
+            TOUT_CHAM='OUI',
+            TOUT_ORDRE='OUI',
+        ),
+    ),
+)
+
+FIN()

@@ -1,0 +1,33 @@
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000035 CALCULE LE 08/12/2026 A 11:13:30 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,RESU,NOM_CHAM,NUME_ORDRE,INST,EXTREMA,NOEUD,CMP,VALE
+siyy_presa      ,0000000a,SIGM_NOEU       ,           1, 0.00000E+00,MAX     ,N101    ,SIYY    ,-5.78480E+03
+siyy_presa      ,0000000a,SIGM_NOEU       ,           1, 0.00000E+00,MIN     ,N59     ,SIYY    ,-1.32120E+06
+siyy_presa      ,0000000a,SIGM_NOEU       ,           1, 0.00000E+00,MAXI_ABS,N59     ,SIYY    , 1.32120E+06
+siyy_presa      ,0000000a,SIGM_NOEU       ,           1, 0.00000E+00,MINI_ABS,N101    ,SIYY    , 5.78480E+03
+sixy_presa      ,0000000a,SIGM_NOEU       ,           1, 0.00000E+00,MAX     ,N752    ,SIXY    , 1.04454E+06
+sixy_presa      ,0000000a,SIGM_NOEU       ,           1, 0.00000E+00,MIN     ,N141    ,SIXY    ,-2.69050E+04
+sixy_presa      ,0000000a,SIGM_NOEU       ,           1, 0.00000E+00,MAXI_ABS,N752    ,SIXY    , 1.04454E+06
+sixy_presa      ,0000000a,SIGM_NOEU       ,           1, 0.00000E+00,MINI_ABS,N103    ,SIXY    , 7.40390E+01
+vmis_presa      ,0000000a,SIEQ_NOEU       ,           1, 0.00000E+00,MAX     ,N752    ,VMIS    , 2.04273E+06
+vmis_presa      ,0000000a,SIEQ_NOEU       ,           1, 0.00000E+00,MIN     ,N101    ,VMIS    , 4.27012E+03
+vmis_presa      ,0000000a,SIEQ_NOEU       ,           1, 0.00000E+00,MAXI_ABS,N752    ,VMIS    , 2.04273E+06
+vmis_presa      ,0000000a,SIEQ_NOEU       ,           1, 0.00000E+00,MINI_ABS,N101    ,VMIS    , 4.27012E+03
+siyy_cimiento   ,0000000a,SIGM_NOEU       ,           1, 0.00000E+00,MAX     ,N214    ,SIYY    , 3.40882E+04
+siyy_cimiento   ,0000000a,SIGM_NOEU       ,           1, 0.00000E+00,MIN     ,N1      ,SIYY    ,-9.82569E+05
+siyy_cimiento   ,0000000a,SIGM_NOEU       ,           1, 0.00000E+00,MAXI_ABS,N1      ,SIYY    , 9.82569E+05
+siyy_cimiento   ,0000000a,SIGM_NOEU       ,           1, 0.00000E+00,MINI_ABS,N143    ,SIYY    , 1.67208E+01
+vmis_cimiento   ,0000000a,SIEQ_NOEU       ,           1, 0.00000E+00,MAX     ,N1      ,VMIS    , 1.79308E+06
+vmis_cimiento   ,0000000a,SIEQ_NOEU       ,           1, 0.00000E+00,MIN     ,N506    ,VMIS    , 1.33657E+04
+vmis_cimiento   ,0000000a,SIEQ_NOEU       ,           1, 0.00000E+00,MAXI_ABS,N1      ,VMIS    , 1.79308E+06
+vmis_cimiento   ,0000000a,SIEQ_NOEU       ,           1, 0.00000E+00,MINI_ABS,N506    ,VMIS    , 1.33657E+04
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000036 CALCULE LE 08/12/2026 A 11:13:30 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,NOEUD,RESU,NOM_CHAM,NUME_ORDRE,INST,ABSC_CURV,COOR_X,COOR_Y,COOR_Z,DX,DY
+coronacion      ,N98     ,0000000a,DEPL            ,           1, 0.00000E+00, 0.00000E+00, 0.00000E+00, 4.00000E+01, 0.00000E+00, 2.59222E-03,-9.60991E-04
+

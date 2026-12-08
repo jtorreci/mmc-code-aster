@@ -1,0 +1,45 @@
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000031 CALCULE LE 08/12/2026 A 07:23:45 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,NOEUD,RESU,NOM_CHAM,NUME_ORDRE,INST,ABSC_CURV,COOR_X,COOR_Y,COOR_Z,DX,DY,DZ
+flecha_ctr_inf  ,N6      ,00000008,DEPL            ,           1, 0.00000E+00, 0.00000E+00, 3.00000E+00,-6.00000E-01, 0.00000E+00, 5.06578E-04,-2.71011E-03, 6.50277E-16
+flecha_ctr_alm  ,N113    ,00000008,DEPL            ,           1, 0.00000E+00, 0.00000E+00, 3.00000E+00,-3.70074E-17, 0.00000E+00, 5.06617E-04,-2.75935E-03, 3.20632E-16
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000032 CALCULE LE 08/12/2026 A 07:23:45 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,RESU,NOM_CHAM,NUME_ORDRE,INST,DX,DY,DZ
+reac_apoyo_izq  ,00000008,REAC_NODA       ,           1, 0.00000E+00,-2.47676E-07, 2.00000E+05,-2.17369E-09
+reac_apoyo_der  ,00000008,REAC_NODA       ,           1, 0.00000E+00,-4.50540E-09, 2.00000E+05,-4.22369E-09
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000033 CALCULE LE 08/12/2026 A 07:23:45 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,NOEUD,RESU,NOM_CHAM,NUME_ORDRE,INST,ABSC_CURV,COOR_X,COOR_Y,COOR_Z,SIXX,SIYY,SIXY
+sigm_alma_ctrl  ,N973    ,00000030,SIGM_NOEU       ,           1, 0.00000E+00, 0.00000E+00, 2.25000E+00, 0.00000E+00, 0.00000E+00,-2.60244E+06,-9.73705E+05,-3.04068E+07
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000034 CALCULE LE 08/12/2026 A 07:23:45 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,RESU,NOM_CHAM,NUME_ORDRE,INST,EXTREMA,NOEUD,CMP,VALE
+sixy_alma       ,00000030,SIGM_NOEU       ,           1, 0.00000E+00,MAX     ,N1086   ,SIXY    , 4.75999E+07
+sixy_alma       ,00000030,SIGM_NOEU       ,           1, 0.00000E+00,MIN     ,N875    ,SIXY    ,-4.76002E+07
+sixy_alma       ,00000030,SIGM_NOEU       ,           1, 0.00000E+00,MAXI_ABS,N875    ,SIXY    , 4.76002E+07
+sixy_alma       ,00000030,SIGM_NOEU       ,           1, 0.00000E+00,MINI_ABS,N113    ,SIXY    , 2.49709E-01
+sixx_alas       ,00000030,SIGM_NOEU       ,           1, 0.00000E+00,MAX     ,N135    ,SIXX    , 6.84760E+07
+sixx_alas       ,00000030,SIGM_NOEU       ,           1, 0.00000E+00,MIN     ,N13     ,SIXX    ,-8.72961E+07
+sixx_alas       ,00000030,SIGM_NOEU       ,           1, 0.00000E+00,MAXI_ABS,N13     ,SIXX    , 8.72961E+07
+sixx_alas       ,00000030,SIGM_NOEU       ,           1, 0.00000E+00,MINI_ABS,N1      ,SIXX    , 7.68194E+05
+vmis_alma       ,00000030,SIEQ_NOEU       ,           1, 0.00000E+00,MAX     ,N875    ,VMIS    , 9.70765E+07
+vmis_alma       ,00000030,SIEQ_NOEU       ,           1, 0.00000E+00,MIN     ,N1      ,VMIS    , 9.23281E+06
+vmis_alma       ,00000030,SIEQ_NOEU       ,           1, 0.00000E+00,MAXI_ABS,N875    ,VMIS    , 9.70765E+07
+vmis_alma       ,00000030,SIEQ_NOEU       ,           1, 0.00000E+00,MINI_ABS,N1      ,VMIS    , 9.23281E+06
+vmis_alas       ,00000030,SIEQ_NOEU       ,           1, 0.00000E+00,MAX     ,N5      ,VMIS    , 9.46643E+07
+vmis_alas       ,00000030,SIEQ_NOEU       ,           1, 0.00000E+00,MIN     ,N14     ,VMIS    , 1.89895E+06
+vmis_alas       ,00000030,SIEQ_NOEU       ,           1, 0.00000E+00,MAXI_ABS,N5      ,VMIS    , 9.46643E+07
+vmis_alas       ,00000030,SIEQ_NOEU       ,           1, 0.00000E+00,MINI_ABS,N14     ,VMIS    , 1.89895E+06
+

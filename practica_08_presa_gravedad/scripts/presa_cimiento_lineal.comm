@@ -1,0 +1,219 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+"""Practica 8: Presa de gravedad sobre cimiento rocoso - Etapa 2 (cimiento lineal).
+
+Ficha de la corrida
+-------------------
+- Practica: P08, presa de gravedad de hormigon en deformacion plana (D_PLAN).
+- Etapa:    2, modelo completo elastico lineal bimaterial (MECA_STATIQUE)
+            sobre la malla conforme particionada (Mesh1_presa_conforme.med).
+            Incorpora la deformabilidad del macizo rocoso (E_r = 10 GPa frente
+            a E_c = 25 GPa) para diagnosticar el giro del cimiento, la fuerte
+            concentracion de compresiones en el pie de aguas abajo y la caida
+            de compresiones (y entrada en traccion) en el pie de aguas arriba.
+- Version:  Code_Aster v16.5 (DEBUT() y FIN(), unidades logicas externas).
+- Entrada:  UNITE=20 -> Mesh1_presa_conforme.med
+            Grupos: presa, cimiento (FACE); paramento_aa, base_cimiento_inf,
+            laterales_cimiento (EDGE); coronacion (NODE en (0.0, 40.0, 0.0)).
+- Salidas:  UNITE=26 -> resultados_presa_cimiento_lineal.csv (extremos y coronacion)
+            UNITE=27 -> perfil_base_cimiento_lineal.csv (corte horizontal y = 0.20 m)
+            UNITE=80 -> presa_cimiento_lineal.rmed (campos MED para ParaVis).
+
+Unidades SI: presa (E_c = 25.0e9 Pa, nu_c = 0.20, rho_c = 2400 kg/m3);
+cimiento rocoso (E_r = 10.0e9 Pa, nu_r = 0.25, rho_r = 2600 kg/m3);
+gravedad aplicada exclusivamente a presa (g = 9.81 m/s2) para no superponer
+asiento propio del macizo rocoso al equilibrio de la base de la presa;
+empuje hidrostatico triangular con H_w = 39.0 m (p_0 = 382590 Pa).
+"""
+
+DEBUT()
+
+# --- Malla y orientacion de contorno exterior --------------------------------
+mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+# Se orienta unicamente el contorno exterior paramento_aa (base_presa es una
+# arista interior compartida en la malla conforme y no es piel exterior).
+mail = MODI_MAILLAGE(
+    reuse=mail,
+    MAILLAGE=mail,
+    ORIE_PEAU=_F(GROUP_MA_PEAU=('paramento_aa', )),
+)
+
+# --- Modelo y materiales bimateriales ----------------------------------------
+modelo = AFFE_MODELE(
+    MAILLAGE=mail,
+    AFFE=_F(TOUT='OUI', PHENOMENE='MECANIQUE', MODELISATION='D_PLAN'),
+)
+
+horm = DEFI_MATERIAU(
+    ELAS=_F(E=25.0e9, NU=0.20, RHO=2400.0),
+)
+
+roca = DEFI_MATERIAU(
+    ELAS=_F(E=10.0e9, NU=0.25, RHO=2600.0),
+)
+
+mater = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=modelo,
+    AFFE=(
+        _F(GROUP_MA='presa', MATER=horm),
+        _F(GROUP_MA='cimiento', MATER=roca),
+    ),
+)
+
+# --- Condiciones de contorno y cargas ----------------------------------------
+# Contorno lejano del cimiento: base inferior empotrada y rodillos laterales.
+bc = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    DDL_IMPO=(
+        _F(GROUP_MA='base_cimiento_inf', DX=0.0, DY=0.0),
+        _F(GROUP_MA='laterales_cimiento', DX=0.0),
+    ),
+)
+
+# Peso propio solo en el cuerpo de la presa (la roca ya estaba consolidada
+# antes de la construccion; asi la reaccion vertical bajo la presa vale W).
+peso = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    PESANTEUR=_F(
+        GROUP_MA='presa',
+        GRAVITE=9.81,
+        DIRECTION=(0.0, -1.0, 0.0),
+    ),
+)
+
+# Empuje hidrostatico triangular sobre el paramento de aguas arriba (x = 0).
+f_hidro = DEFI_FONCTION(
+    NOM_PARA='Y',
+    VALE=(0.0, 382590.0, 39.0, 0.0, 40.0, 0.0),
+    PROL_DROITE='CONSTANT',
+    PROL_GAUCHE='CONSTANT',
+)
+
+hidro = AFFE_CHAR_MECA_F(
+    MODELE=modelo,
+    PRES_REP=_F(GROUP_MA='paramento_aa', PRES=f_hidro),
+)
+
+# --- Resolucion elastica lineal bimaterial -----------------------------------
+resu = MECA_STATIQUE(
+    MODELE=modelo,
+    CHAM_MATER=mater,
+    EXCIT=(
+        _F(CHARGE=bc),
+        _F(CHARGE=peso),
+        _F(CHARGE=hidro),
+    ),
+)
+
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    CONTRAINTE=('SIGM_NOEU', ),
+    CRITERES=('SIEQ_NOEU', ),
+    DEFORMATION=('EPSI_NOEU', ),
+)
+
+# --- Extraccion de resultados (UNITE=26 y UNITE=27) --------------------------
+tab_ext = POST_RELEVE_T(
+    ACTION=(
+        _F(
+            OPERATION='EXTREMA',
+            INTITULE='siyy_presa',
+            RESULTAT=resu,
+            NOM_CHAM='SIGM_NOEU',
+            NOM_CMP=('SIYY', ),
+            GROUP_MA=('presa', ),
+            TOUT_ORDRE='OUI',
+        ),
+        _F(
+            OPERATION='EXTREMA',
+            INTITULE='sixy_presa',
+            RESULTAT=resu,
+            NOM_CHAM='SIGM_NOEU',
+            NOM_CMP=('SIXY', ),
+            GROUP_MA=('presa', ),
+            TOUT_ORDRE='OUI',
+        ),
+        _F(
+            OPERATION='EXTREMA',
+            INTITULE='vmis_presa',
+            RESULTAT=resu,
+            NOM_CHAM='SIEQ_NOEU',
+            NOM_CMP=('VMIS', ),
+            GROUP_MA=('presa', ),
+            TOUT_ORDRE='OUI',
+        ),
+        _F(
+            OPERATION='EXTREMA',
+            INTITULE='siyy_cimiento',
+            RESULTAT=resu,
+            NOM_CHAM='SIGM_NOEU',
+            NOM_CMP=('SIYY', ),
+            GROUP_MA=('cimiento', ),
+            TOUT_ORDRE='OUI',
+        ),
+        _F(
+            OPERATION='EXTREMA',
+            INTITULE='vmis_cimiento',
+            RESULTAT=resu,
+            NOM_CHAM='SIEQ_NOEU',
+            NOM_CMP=('VMIS', ),
+            GROUP_MA=('cimiento', ),
+            TOUT_ORDRE='OUI',
+        ),
+    )
+)
+
+tab_cor = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        INTITULE='coronacion',
+        RESULTAT=resu,
+        NOM_CHAM='DEPL',
+        NOM_CMP=('DX', 'DY'),
+        GROUP_NO=('coronacion', ),
+        TOUT_ORDRE='OUI',
+    )
+)
+
+IMPR_TABLE(TABLE=tab_ext, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_cor, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+
+# Perfil horizontal en la presa cerca de la base (y = 0.20 m, x en [0.0, 27.85] m).
+tab_base = MACR_LIGN_COUPE(
+    RESULTAT=resu,
+    NUME_ORDRE=1,
+    NOM_CHAM='SIGM_NOEU',
+    LIGN_COUPE=_F(
+        INTITULE='perfil_base_cimiento_lineal',
+        TYPE='SEGMENT',
+        NB_POINTS=57,
+        COOR_ORIG=(0.0, 0.20),
+        COOR_EXTR=(27.85, 0.20),
+    ),
+)
+
+IMPR_TABLE(
+    TABLE=tab_base,
+    UNITE=27,
+    FORMAT='TABLEAU',
+    SEPARATEUR=',',
+    NOM_PARA=('INTITULE', 'ABSC_CURV', 'COOR_X', 'COOR_Y', 'SIXX', 'SIYY', 'SIXY'),
+)
+
+# --- Exportacion de campos MED para ParaVis (UNITE=80) -----------------------
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=_F(
+        RESULTAT=resu,
+        TOUT_CHAM='OUI',
+        TOUT_ORDRE='OUI',
+        IMPR_NOM_VARI='NON',
+    ),
+)
+
+FIN()

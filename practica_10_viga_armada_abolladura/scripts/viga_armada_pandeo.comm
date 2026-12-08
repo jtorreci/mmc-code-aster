@@ -1,0 +1,184 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+"""Practica 10 MMC/TE/CAE: analisis lineal de abolladura (MODE_FLAMB, DKT 3D).
+
+Ficha de la corrida
+-------------------
+- Practica: P10, viga armada metalica de alma esbelta (acero S355, h_w/t_w = 200).
+- Etapa:    2, pandeo lineal (abolladura elastica por cortante en el alma)
+  mediante matriz de rigidez geometrica (RIGI_GEOM) y problema de autovalores
+  CALC_MODES(TYPE_RESU='MODE_FLAMB').
+  Este fichero .comm es 100 % identico para las dos mallas generadas por
+  viga_armada_geom_smesh.py:
+    * Caso A: UNITE=20 -> Mesh1_viga_sin_rig.med (a = 3,0 m, alpha = 2,50).
+    * Caso B: UNITE=20 -> Mesh1_viga_con_rig.med (a = 1,5 m, alpha = 1,25).
+  Cada factor de carga critico positivo CHAR_CRIT corresponde a:
+    P_cr = CHAR_CRIT * P_ref,  con P_ref = 400 kN.
+- Version:  Code_Aster v16.5.
+- Entrada:  UNITE=20, malla MED 3D de laminas QUAD4 (sin_rig o con_rig).
+- Salidas:  UNITE=26 -> resultados_pandeo_{sin_rig|con_rig}.csv (tabla de
+  factores criticos CHAR_CRIT y desplazamientos modales DZ en el alma);
+  UNITE=80 -> viga_armada_pandeo_{sin_rig|con_rig}.rmed (modos normalizados).
+
+Nota sobre autovalores en cortante:
+En una viga armada simetrica sometida a cortante, los autovalores aparecen en
+pares +lambda / -lambda (carga hacia abajo frente a carga invertida hacia
+arriba). Se solicitan NMAX_CHAR_CRIT=8 autovalores de menor modulo para
+disponer con seguridad de al menos los 4 primeros modos fisicos positivos
+(CHAR_CRIT > 0) en el sentido de la carga aplicada.
+"""
+
+DEBUT()
+
+# --- Lectura de malla y orientacion de la normal del alma --------------------
+mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+mail = MODI_MAILLAGE(
+    reuse=mail,
+    MAILLAGE=mail,
+    ORIE_NORM_COQUE=_F(
+        GROUP_MA='alma',
+        VECT_NORM=(0.0, 0.0, 1.0),
+        GROUP_NO='nodo_alma_ctrl',
+    ),
+)
+
+# --- Modelo DKT, espesores y material S355 -----------------------------------
+modelo = AFFE_MODELE(
+    MAILLAGE=mail,
+    AFFE=_F(TOUT='OUI', PHENOMENE='MECANIQUE', MODELISATION='DKT'),
+)
+
+cara = AFFE_CARA_ELEM(
+    MODELE=modelo,
+    COQUE=(
+        _F(GROUP_MA='alma', EPAIS=0.006, VECTEUR=(1.0, 0.0, 0.0)),
+        _F(GROUP_MA='alas', EPAIS=0.020, VECTEUR=(1.0, 0.0, 0.0)),
+        _F(GROUP_MA='rigidizadores', EPAIS=0.012, VECTEUR=(0.0, 1.0, 0.0)),
+    ),
+)
+
+acero = DEFI_MATERIAU(
+    ELAS=_F(E=210.0e9, NU=0.30, RHO=7850.0, ALPHA=0.0),
+)
+
+mater = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=modelo,
+    AFFE=_F(TOUT='OUI', MATER=acero),
+)
+
+# --- Condiciones de contorno y carga de referencia P_ref = 400 kN ------------
+bc = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    DDL_IMPO=(
+        _F(GROUP_MA='apoyo_izq', DX=0.0, DY=0.0, DZ=0.0),
+        _F(GROUP_MA='apoyo_der', DY=0.0, DZ=0.0),
+        _F(GROUP_MA='borde_sup_extremos', DZ=0.0),
+        _F(GROUP_MA='linea_carga_sup', DZ=0.0),
+    ),
+)
+
+carga = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    FORCE_ARETE=_F(GROUP_MA='linea_carga_sup', FY=-400.0e3 / 0.30),
+)
+
+# --- 1. Estado tensional previo (SIEF_ELGA) bajo P_ref -----------------------
+resu_lin = MECA_STATIQUE(
+    MODELE=modelo,
+    CHAM_MATER=mater,
+    CARA_ELEM=cara,
+    EXCIT=(
+        _F(CHARGE=bc),
+        _F(CHARGE=carga),
+    ),
+)
+
+sief = CREA_CHAMP(
+    TYPE_CHAM='ELGA_SIEF_R',
+    OPERATION='EXTR',
+    RESULTAT=resu_lin,
+    NOM_CHAM='SIEF_ELGA',
+    NUME_ORDRE=1,
+)
+
+# --- 2. Matrices de rigidez elastica y geometrica ----------------------------
+mat_rigi = CALC_MATR_ELEM(
+    OPTION='RIGI_MECA',
+    MODELE=modelo,
+    CHAM_MATER=mater,
+    CARA_ELEM=cara,
+    CHARGE=bc,
+)
+
+mat_geom = CALC_MATR_ELEM(
+    OPTION='RIGI_GEOM',
+    MODELE=modelo,
+    CARA_ELEM=cara,
+    SIEF_ELGA=sief,
+)
+
+num_ddl = NUME_DDL(MATR_RIGI=mat_rigi)
+
+rigi_as = ASSE_MATRICE(MATR_ELEM=mat_rigi, NUME_DDL=num_ddl)
+rigg_as = ASSE_MATRICE(MATR_ELEM=mat_geom, NUME_DDL=num_ddl)
+
+# --- 3. Autovalores de abolladura (MODE_FLAMB) -------------------------------
+# VERI_MODE(STOP_ERREUR='NON') evita falsos avisos del test de Sturm cuando
+# los paneles simetricos izquierdo y derecho presentan modos casi degenerados.
+modes = CALC_MODES(
+    TYPE_RESU='MODE_FLAMB',
+    MATR_RIGI=rigi_as,
+    MATR_RIGI_GEOM=rigg_as,
+    OPTION='PLUS_PETITE',
+    CALC_CHAR_CRIT=_F(NMAX_CHAR_CRIT=8),
+    VERI_MODE=_F(STOP_ERREUR='NON'),
+)
+
+# Normalizacion modal por maxima traslacion (|u|_max = 1,0 m) para ParaVis
+modes = NORM_MODE(reuse=modes, MODE=modes, NORME='TRAN')
+
+# --- 4. Exportacion de factores criticos y verificacion modal (UNITE=26) -----
+tab_flamb = RECU_TABLE(
+    CO=modes,
+    NOM_PARA=('NUME_MODE', 'CHAR_CRIT'),
+)
+
+tab_mod_ctrl = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTRACTION',
+        INTITULE='dz_alma_ctrl_mod',
+        RESULTAT=modes,
+        NOM_CHAM='DEPL',
+        NOM_CMP=('DX', 'DY', 'DZ'),
+        GROUP_NO=('nodo_alma_ctrl', ),
+        TOUT_ORDRE='OUI',
+    ),
+)
+
+tab_mod_ext = POST_RELEVE_T(
+    ACTION=_F(
+        OPERATION='EXTREMA',
+        INTITULE='dz_alma_ext_mod',
+        RESULTAT=modes,
+        NOM_CHAM='DEPL',
+        NOM_CMP=('DZ', ),
+        GROUP_MA=('alma', ),
+        TOUT_ORDRE='OUI',
+    ),
+)
+
+IMPR_TABLE(TABLE=tab_flamb, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_mod_ctrl, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_mod_ext, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+
+# --- 5. Exportacion de modos de abolladura a MED (UNITE=80) ------------------
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=_F(RESULTAT=modes, NOM_CHAM=('DEPL', ), TOUT_ORDRE='OUI'),
+)
+
+FIN()

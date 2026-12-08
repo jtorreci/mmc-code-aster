@@ -1,0 +1,270 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+# =============================================================================
+# Practica 4 - Etapa 4: Analisis geometricamente no lineal (P-Delta + EC3)
+# Code_Aster v16.5 (Salome-Meca v2023)
+#
+# Modelo:
+#   - Elementos de viga de Timoshenko en grandes desplazamientos y grandes
+#     rotaciones (POU_D_T_GD) con ley elastica co-rotacional exacta
+#     (RELATION='ELAS_POUTRE_GR', DEFORMATION='GROT_GDEP').
+#   - Acero S275, pilares HEB 140 y dintel IPE 240, restringidos al plano XY.
+#   - Historia de carga en dos fases (INST en [0, 1]):
+#       Fase 1 (t in [0.00, 0.10]): aplicacion del viento horizontal F_H = 15 kN
+#         en nudo_izq (+X) con P = 0 (recupera la flecha lineal de 1.er orden).
+#       Fase 2 (t in [0.10, 1.00]): viento constante F_H = 15 kN y rampa lineal
+#         de carga vertical P desde 0 hasta P_max = 600 kN/pilar (~0,82 P_cr),
+#         acompanada de la fuerza horizontal equivalente de imperfeccion global
+#         segun EN 1993-1-1 (5.3.2): desplome inicial phi_0 = 1/300 (e_0 = H/300
+#         = 20 mm), es decir H_imp(P) = phi_0 * P por pilar (2,0 kN/pilar en
+#         P = 600 kN).
+#   - El instante t = 0,775 corresponde exactamente a P = P_serv = 450 kN/pilar,
+#     permitiendo contrastar 1 a 1 con el calculo lineal de la Etapa 2.
+#
+# Unidades logicas (.export / AsterStudy):
+#   UNITE=20 -> entrada Mesh1_portico.med
+#   UNITE=26 -> salida resultados_portico_nolineal.csv
+#   UNITE=80 -> salida portico_nolineal.rmed
+# =============================================================================
+
+DEBUT()
+
+# 1. Lectura de la malla 1D SEG2
+malla = LIRE_MAILLAGE(UNITE=20, FORMAT='MED')
+
+# 2. Modelo mecanico de vigas en grandes desplazamientos (POU_D_T_GD)
+modelo = AFFE_MODELE(
+    MAILLAGE=malla,
+    AFFE=_F(
+        TOUT='OUI',
+        PHENOMENE='MECANIQUE',
+        MODELISATION='POU_D_T_GD',
+    ),
+)
+
+# 3. Material elastico: acero estructural S275
+acero = DEFI_MATERIAU(
+    ELAS=_F(
+        E=210.0e9,
+        NU=0.30,
+        RHO=7850.0,
+        ALPHA=0.0,
+    ),
+)
+
+campo_mat = AFFE_MATERIAU(
+    MAILLAGE=malla,
+    AFFE=_F(TOUT='OUI', MATER=acero),
+)
+
+# 4. Caracteristicas seccionales (HEB 140 pilares, IPE 240 dintel) y orientacion
+cara_elem = AFFE_CARA_ELEM(
+    MODELE=modelo,
+    POUTRE=(
+        _F(
+            GROUP_MA=('pilar_izq', 'pilar_der'),
+            SECTION='GENERALE',
+            CARA=('A', 'IY', 'IZ', 'JX', 'AY', 'AZ'),
+            VALE=(
+                42.96e-4,
+                549.7e-8,
+                1509.0e-8,
+                20.06e-8,
+                3.2844,
+                1.430,
+            ),
+        ),
+        _F(
+            GROUP_MA='dintel',
+            SECTION='GENERALE',
+            CARA=('A', 'IY', 'IZ', 'JX', 'AY', 'AZ'),
+            VALE=(
+                39.12e-4,
+                283.6e-8,
+                3892.0e-8,
+                12.88e-8,
+                2.0439,
+                1.665,
+            ),
+        ),
+    ),
+    ORIENTATION=(
+        _F(GROUP_MA=('pilar_izq', 'pilar_der'), CARA='VECT_Y', VALE=(-1.0, 0.0, 0.0)),
+        _F(GROUP_MA='dintel', CARA='VECT_Y', VALE=(0.0, 1.0, 0.0)),
+    ),
+)
+
+# 5. Condiciones de contorno: restriccion al plano XY + bases empotradas
+bc_dir = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    DDL_IMPO=(
+        _F(TOUT='OUI', DZ=0.0, DRX=0.0, DRY=0.0),
+        _F(GROUP_NO=('base_izq', 'base_der'), DX=0.0, DY=0.0, DRZ=0.0),
+    ),
+)
+
+# 6. Cargas y funciones de rampa en dos fases
+#    Fase 1 (0 -> 0,10): viento F_H = 15 kN en nudo_izq (+X)
+carga_viento = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    FORCE_NODALE=_F(GROUP_NO='nudo_izq', FX=15.0e3),
+)
+
+#    Fase 2 (0,10 -> 1,00): P_max = 600 kN/pilar + imperfeccion global EC3
+#    phi_0 = 1/300 (e_0 = H/300 = 20 mm) -> H_imp = phi_0 * P_max = 2,0 kN/pilar
+carga_vert_imp = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    FORCE_NODALE=(
+        _F(GROUP_NO='nudo_izq', FX=2.0e3, FY=-600.0e3),
+        _F(GROUP_NO='nudo_der', FX=2.0e3, FY=-600.0e3),
+    ),
+)
+
+ramp_viento = DEFI_FONCTION(
+    NOM_PARA='INST',
+    VALE=(0.0, 0.0, 0.10, 1.0, 1.00, 1.0),
+    PROL_DROITE='CONSTANT',
+    PROL_GAUCHE='CONSTANT',
+)
+
+ramp_vert = DEFI_FONCTION(
+    NOM_PARA='INST',
+    VALE=(0.0, 0.0, 0.10, 0.0, 1.00, 1.0),
+    PROL_DROITE='CONSTANT',
+    PROL_GAUCHE='CONSTANT',
+)
+
+# 7. Discretizacion temporal: 2 pasos de viento + 24 pasos de 25 kN/pilar
+#    (t = 0,775 corresponde exactamente a P = 450 kN/pilar)
+lista_real = DEFI_LIST_REEL(
+    DEBUT=0.0,
+    INTERVALLE=(
+        _F(JUSQU_A=0.10, NOMBRE=2),
+        _F(JUSQU_A=1.00, NOMBRE=24),
+    ),
+)
+
+lista_inst = DEFI_LIST_INST(
+    DEFI_LIST=_F(LIST_INST=lista_real),
+    ECHEC=_F(
+        ACTION='DECOUPE',
+        SUBD_METHODE='MANUEL',
+        SUBD_PAS=4,
+        SUBD_NIVEAU=4,
+    ),
+)
+
+# 8. Resolucion estatica no lineal geometrica (Newton-Raphson tangente exacto)
+resu_nl = STAT_NON_LINE(
+    MODELE=modelo,
+    CHAM_MATER=campo_mat,
+    CARA_ELEM=cara_elem,
+    EXCIT=(
+        _F(CHARGE=bc_dir),
+        _F(CHARGE=carga_viento, FONC_MULT=ramp_viento),
+        _F(CHARGE=carga_vert_imp, FONC_MULT=ramp_vert),
+    ),
+    COMPORTEMENT=_F(
+        TOUT='OUI',
+        RELATION='ELAS_POUTRE_GR',
+        DEFORMATION='GROT_GDEP',
+    ),
+    INCREMENT=_F(LIST_INST=lista_inst),
+    NEWTON=_F(
+        PREDICTION='TANGENTE',
+        MATRICE='TANGENTE',
+        REAC_ITER=1,
+    ),
+    CONVERGENCE=_F(
+        RESI_GLOB_RELA=1.0e-6,
+        ITER_GLOB_MAXI=25,
+    ),
+    ARCHIVAGE=_F(LIST_INST=lista_real),
+)
+
+# 9. Postproceso de esfuerzos generalizados y reacciones nodales en bases
+resu_nl = CALC_CHAMP(
+    reuse=resu_nl,
+    RESULTAT=resu_nl,
+    CONTRAINTE=('SIEF_ELNO', 'SIEF_NOEU'),
+    FORCE=('REAC_NODA',),
+)
+
+# 10. Extraccion de curvas P-Delta en UNITE=26 (resultados_portico_nolineal.csv)
+tab_dx_izq = POST_RELEVE_T(
+    ACTION=_F(
+        INTITULE='nl_dx_nudo_izq',
+        RESULTAT=resu_nl,
+        NOM_CHAM='DEPL',
+        GROUP_NO='nudo_izq',
+        NOM_CMP=('DX', 'DY', 'DRZ'),
+        OPERATION='EXTRACTION',
+    ),
+)
+
+tab_dx_der = POST_RELEVE_T(
+    ACTION=_F(
+        INTITULE='nl_dx_nudo_der',
+        RESULTAT=resu_nl,
+        NOM_CHAM='DEPL',
+        GROUP_NO='nudo_der',
+        NOM_CMP=('DX', 'DY', 'DRZ'),
+        OPERATION='EXTRACTION',
+    ),
+)
+
+tab_reac_izq = POST_RELEVE_T(
+    ACTION=_F(
+        INTITULE='nl_reac_izq',
+        RESULTAT=resu_nl,
+        NOM_CHAM='REAC_NODA',
+        GROUP_NO='base_izq',
+        NOM_CMP=('DX', 'DY', 'DRZ'),
+        OPERATION='EXTRACTION',
+    ),
+)
+
+tab_reac_der = POST_RELEVE_T(
+    ACTION=_F(
+        INTITULE='nl_reac_der',
+        RESULTAT=resu_nl,
+        NOM_CHAM='REAC_NODA',
+        GROUP_NO='base_der',
+        NOM_CMP=('DX', 'DY', 'DRZ'),
+        OPERATION='EXTRACTION',
+    ),
+)
+
+tab_sief_izq = POST_RELEVE_T(
+    ACTION=_F(
+        INTITULE='nl_sief_base_izq',
+        RESULTAT=resu_nl,
+        NOM_CHAM='SIEF_NOEU',
+        GROUP_NO='base_izq',
+        NOM_CMP=('N', 'VY', 'MFZ'),
+        OPERATION='EXTRACTION',
+    ),
+)
+
+for tabla in (tab_dx_izq, tab_dx_der, tab_reac_izq, tab_reac_der, tab_sief_izq):
+    IMPR_TABLE(
+        TABLE=tabla,
+        UNITE=26,
+        FORMAT='TABLEAU',
+        SEPARATEUR=',',
+    )
+
+# 11. Exportacion de resultados MED para ParaVis (UNITE=80)
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=_F(
+        RESULTAT=resu_nl,
+        TOUT_CHAM='OUI',
+        TOUT_ORDRE='OUI',
+        IMPR_NOM_VARI='NON',
+    ),
+)
+
+FIN()

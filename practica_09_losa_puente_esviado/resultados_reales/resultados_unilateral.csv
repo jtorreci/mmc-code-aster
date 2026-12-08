@@ -1,0 +1,51 @@
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000012 CALCULE LE 08/12/2026 A 13:42:02 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,RESU,NOM_CHAM,NUME_ORDRE,INST,DZ
+reac_i1         ,00000011,REAC_NODA       ,           5, 1.00000E+00, 5.64899E+05
+reac_i2         ,00000011,REAC_NODA       ,           5, 1.00000E+00, 7.87851E-03
+reac_i3         ,00000011,REAC_NODA       ,           5, 1.00000E+00, 1.91041E+06
+reac_d1         ,00000011,REAC_NODA       ,           5, 1.00000E+00, 1.91041E+06
+reac_d2         ,00000011,REAC_NODA       ,           5, 1.00000E+00,-1.23302E-02
+reac_d3         ,00000011,REAC_NODA       ,           5, 1.00000E+00, 5.64899E+05
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000013 CALCULE LE 08/12/2026 A 13:42:02 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,NOEUD,RESU,NOM_CHAM,NUME_ORDRE,INST,ABSC_CURV,COOR_X,COOR_Y,COOR_Z,DZ
+dz_centro       ,N200    ,00000011,DEPL            ,           5, 1.00000E+00, 0.00000E+00, 1.21955E+01, 5.00000E+00, 0.00000E+00,-1.42246E-02
+dz_ap_i1        ,N62     ,00000011,DEPL            ,           5, 1.00000E+00, 0.00000E+00, 2.49775E+00, 2.50000E+00, 0.00000E+00, 1.42109E-14
+dz_ap_i2        ,N137    ,00000011,DEPL            ,           5, 1.00000E+00, 0.00000E+00, 4.59550E+00, 5.00000E+00, 0.00000E+00, 7.88032E-04
+dz_ap_i3        ,N179    ,00000011,DEPL            ,           5, 1.00000E+00, 0.00000E+00, 6.69325E+00, 7.50000E+00, 0.00000E+00, 5.96856E-13
+dz_ap_d1        ,N129    ,00000011,DEPL            ,           5, 1.00000E+00, 0.00000E+00, 1.76977E+01, 2.50000E+00, 0.00000E+00,-1.72307E-13
+dz_ap_d2        ,N144    ,00000011,DEPL            ,           5, 1.00000E+00, 0.00000E+00, 1.97955E+01, 5.00000E+00, 0.00000E+00, 7.86679E-04
+dz_ap_d3        ,N174    ,00000011,DEPL            ,           5, 1.00000E+00, 0.00000E+00, 2.18932E+01, 7.50000E+00, 0.00000E+00, 2.30926E-14
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000014 CALCULE LE 08/12/2026 A 13:42:02 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,RESU,NOM_CHAM,NUME_ORDRE,INST,EXTREMA,NOEUD,CMP,VALE
+mxx_ext         ,00000011,EFGE_NOEU       ,           5, 1.00000E+00,MAX     ,N50     ,MXX     , 5.48407E+05
+mxx_ext         ,00000011,EFGE_NOEU       ,           5, 1.00000E+00,MIN     ,N311    ,MXX     ,-5.34841E+05
+mxx_ext         ,00000011,EFGE_NOEU       ,           5, 1.00000E+00,MAXI_ABS,N50     ,MXX     , 5.48407E+05
+mxx_ext         ,00000011,EFGE_NOEU       ,           5, 1.00000E+00,MINI_ABS,N179    ,MXX     , 2.79465E-05
+myy_ext         ,00000011,EFGE_NOEU       ,           5, 1.00000E+00,MAX     ,N76     ,MYY     , 1.55704E+06
+myy_ext         ,00000011,EFGE_NOEU       ,           5, 1.00000E+00,MIN     ,N88     ,MYY     ,-1.48488E+05
+myy_ext         ,00000011,EFGE_NOEU       ,           5, 1.00000E+00,MAXI_ABS,N76     ,MYY     , 1.55704E+06
+myy_ext         ,00000011,EFGE_NOEU       ,           5, 1.00000E+00,MINI_ABS,N158    ,MYY     , 7.51661E-05
+mxy_ext         ,00000011,EFGE_NOEU       ,           5, 1.00000E+00,MAX     ,N1023   ,MXY     , 4.23175E+05
+mxy_ext         ,00000011,EFGE_NOEU       ,           5, 1.00000E+00,MIN     ,N296    ,MXY     ,-2.77757E+04
+mxy_ext         ,00000011,EFGE_NOEU       ,           5, 1.00000E+00,MAXI_ABS,N1023   ,MXY     , 4.23175E+05
+mxy_ext         ,00000011,EFGE_NOEU       ,           5, 1.00000E+00,MINI_ABS,N147    ,MXY     , 2.18715E-06
+
+#
+#--------------------------------------------------------------------------------
+##ASTER 16.05.00 CONCEPT 00000015 CALCULE LE 08/12/2026 A 13:42:02 DE TYPE        
+#TABLE_SDASTER                                                                   
+INTITULE,NOEUD,RESU,NOM_CHAM,NUME_ORDRE,INST,ABSC_CURV,COOR_X,COOR_Y,COOR_Z,MXX,MYY,MXY
+mom_centro      ,N200    ,00000011,EFGE_NOEU       ,           5, 1.00000E+00, 0.00000E+00, 1.21955E+01, 5.00000E+00, 0.00000E+00,-5.15173E+05,-1.41148E+04, 2.77928E+05
+mom_ap_i3       ,N179    ,00000011,EFGE_NOEU       ,           5, 1.00000E+00, 0.00000E+00, 6.69325E+00, 7.50000E+00, 0.00000E+00,-2.79465E-05,-2.79724E-03,-1.90771E-04
+

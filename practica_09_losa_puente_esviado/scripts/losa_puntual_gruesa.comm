@@ -1,0 +1,184 @@
+# -*- coding: utf-8 -*-
+# Comentarios sin tildes a proposito: AsterStudy en Windows reescribe el .comm
+# con otra codificacion y falla con las tildes (ver manual, apartado 1.5.2).
+"""Practica 9: losa de puente esviado sobre pilares (placas DKT).
+
+Ficha de la corrida
+-------------------
+- Etapa:    2A, modelo lineal simple con apoyos puntuales nodales sobre malla
+            gruesa (Mesh1_losa_gruesa.med, h_elem aprox. 1.0 m).
+- Objetivo: validar el equilibrio vertical global frente al calculo manual
+            (Q_tot = 4950.6 kN), establecer la referencia de momentos en el
+            apoyo obtuso antes del refinamiento y detectar las reacciones
+            negativas (levantamiento) en los apoyos centrales ap_i2 y ap_d2.
+- Version:  Code_Aster v16.5.
+- Entrada:  UNITE=20 -> Mesh1_losa_gruesa.med.
+- Salidas:  UNITE=26 -> resultados_puntual_gruesa.csv (reacciones, flechas y
+            momentos flectores/torsores);
+            UNITE=80 -> losa_puntual_gruesa.rmed (campos para ParaVis).
+
+Unidades SI: L = 16.0 m, W = 10.0 m, alpha = 40 deg, h = 0.65 m; hormigon
+C30/37 (E = 32.0e9 Pa, nu = 0.20, rho = 2500.0 kg/m3); g = 9.81 m/s2 segun -Z;
+sobrecarga uniforme de trafico q = -15.0e3 N/m2.
+"""
+
+DEBUT()
+
+# --- Malla y modelo de placa DKT ---------------------------------------------
+mail = LIRE_MAILLAGE(FORMAT='MED', UNITE=20)
+
+modelo = AFFE_MODELE(
+    MAILLAGE=mail,
+    AFFE=_F(GROUP_MA='losa', PHENOMENE='MECANIQUE', MODELISATION='DKT'),
+)
+
+# Espesor uniforme h = 0.65 m y ejes locales alineados con el sistema global XY
+# para que MXX, MYY y MXY se expresen directamente en el marco del tablero.
+cara = AFFE_CARA_ELEM(
+    MODELE=modelo,
+    COQUE=_F(GROUP_MA='losa', EPAIS=0.65, ANGL_REP=(0.0, 0.0)),
+)
+
+# --- Material: hormigon C30/37 elastico lineal isotropo ----------------------
+horm = DEFI_MATERIAU(ELAS=_F(E=32.0e9, NU=0.20, RHO=2500.0))
+
+mater = AFFE_MATERIAU(
+    MAILLAGE=mail,
+    MODELE=modelo,
+    AFFE=_F(GROUP_MA='losa', MATER=horm),
+)
+
+# --- Condiciones de contorno y cargas ----------------------------------------
+# Apoyos verticales puntuales bilaterales (DZ = 0) en los 6 nodos de apoyo.
+# Estabilidad de solido rigido en el plano XY sobre los dos apoyos obtusos
+# permanentemente comprimidos (ap_i3 con DX = DY = 0; ap_d1 con DY = 0).
+bc = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    DDL_IMPO=(
+        _F(GROUP_NO=('ap_i1', 'ap_i2', 'ap_i3', 'ap_d1', 'ap_d2', 'ap_d3'),
+           DZ=0.0),
+        _F(GROUP_NO='ap_i3', DX=0.0, DY=0.0),
+        _F(GROUP_NO='ap_d1', DY=0.0),
+    ),
+)
+
+# Peso propio: placa en el plano XY -> gravedad dirigida segun -Z (3 componentes)
+peso = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    PESANTEUR=_F(GROUP_MA='losa', GRAVITE=9.81, DIRECTION=(0.0, 0.0, -1.0)),
+)
+
+# Sobrecarga uniforme de trafico q = -15.0 kN/m2 segun -Z
+trafico = AFFE_CHAR_MECA(
+    MODELE=modelo,
+    FORCE_COQUE=_F(GROUP_MA='losa', FZ=-15.0e3),
+)
+
+# --- Resolucion elastica lineal ----------------------------------------------
+resu = MECA_STATIQUE(
+    MODELE=modelo,
+    CHAM_MATER=mater,
+    CARA_ELEM=cara,
+    EXCIT=(_F(CHARGE=bc), _F(CHARGE=peso), _F(CHARGE=trafico)),
+)
+
+# Esfuerzos generalizados de placa (MXX, MYY, MXY, QX, QY) y reacciones nodales
+resu = CALC_CHAMP(
+    reuse=resu,
+    RESULTAT=resu,
+    CONTRAINTE=('EFGE_ELNO', 'EFGE_NOEU'),
+    FORCE=('REAC_NODA',),
+)
+
+# --- Tablas CSV en UNITE=26 --------------------------------------------------
+tab_reac = POST_RELEVE_T(
+    ACTION=(
+        _F(OPERATION='EXTRACTION', INTITULE='reac_i1', RESULTAT=resu,
+           NOM_CHAM='REAC_NODA', GROUP_NO='ap_i1', RESULTANTE=('DZ',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='reac_i2', RESULTAT=resu,
+           NOM_CHAM='REAC_NODA', GROUP_NO='ap_i2', RESULTANTE=('DZ',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='reac_i3', RESULTAT=resu,
+           NOM_CHAM='REAC_NODA', GROUP_NO='ap_i3', RESULTANTE=('DZ',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='reac_d1', RESULTAT=resu,
+           NOM_CHAM='REAC_NODA', GROUP_NO='ap_d1', RESULTANTE=('DZ',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='reac_d2', RESULTAT=resu,
+           NOM_CHAM='REAC_NODA', GROUP_NO='ap_d2', RESULTANTE=('DZ',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='reac_d3', RESULTAT=resu,
+           NOM_CHAM='REAC_NODA', GROUP_NO='ap_d3', RESULTANTE=('DZ',),
+           TOUT_ORDRE='OUI'),
+    )
+)
+
+tab_depl = POST_RELEVE_T(
+    ACTION=(
+        _F(OPERATION='EXTRACTION', INTITULE='dz_centro', RESULTAT=resu,
+           NOM_CHAM='DEPL', GROUP_NO='centro', NOM_CMP=('DZ',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='dz_ap_i1', RESULTAT=resu,
+           NOM_CHAM='DEPL', GROUP_NO='ap_i1', NOM_CMP=('DZ',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='dz_ap_i2', RESULTAT=resu,
+           NOM_CHAM='DEPL', GROUP_NO='ap_i2', NOM_CMP=('DZ',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='dz_ap_i3', RESULTAT=resu,
+           NOM_CHAM='DEPL', GROUP_NO='ap_i3', NOM_CMP=('DZ',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='dz_ap_d1', RESULTAT=resu,
+           NOM_CHAM='DEPL', GROUP_NO='ap_d1', NOM_CMP=('DZ',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='dz_ap_d2', RESULTAT=resu,
+           NOM_CHAM='DEPL', GROUP_NO='ap_d2', NOM_CMP=('DZ',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='dz_ap_d3', RESULTAT=resu,
+           NOM_CHAM='DEPL', GROUP_NO='ap_d3', NOM_CMP=('DZ',),
+           TOUT_ORDRE='OUI'),
+    )
+)
+
+tab_ext = POST_RELEVE_T(
+    ACTION=(
+        _F(OPERATION='EXTREMA', INTITULE='mxx_ext', RESULTAT=resu,
+           NOM_CHAM='EFGE_NOEU', NOM_CMP=('MXX',), GROUP_MA=('losa',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTREMA', INTITULE='myy_ext', RESULTAT=resu,
+           NOM_CHAM='EFGE_NOEU', NOM_CMP=('MYY',), GROUP_MA=('losa',),
+           TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTREMA', INTITULE='mxy_ext', RESULTAT=resu,
+           NOM_CHAM='EFGE_NOEU', NOM_CMP=('MXY',), GROUP_MA=('losa',),
+           TOUT_ORDRE='OUI'),
+    )
+)
+
+tab_mom_loc = POST_RELEVE_T(
+    ACTION=(
+        _F(OPERATION='EXTRACTION', INTITULE='mom_centro', RESULTAT=resu,
+           NOM_CHAM='EFGE_NOEU', GROUP_NO='centro',
+           NOM_CMP=('MXX', 'MYY', 'MXY'), TOUT_ORDRE='OUI'),
+        _F(OPERATION='EXTRACTION', INTITULE='mom_ap_i3', RESULTAT=resu,
+           NOM_CHAM='EFGE_NOEU', GROUP_NO='ap_i3',
+           NOM_CMP=('MXX', 'MYY', 'MXY'), TOUT_ORDRE='OUI'),
+    )
+)
+
+IMPR_TABLE(TABLE=tab_reac, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_depl, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_ext, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+IMPR_TABLE(TABLE=tab_mom_loc, UNITE=26, FORMAT='TABLEAU', SEPARATEUR=',')
+
+# --- Campos MED para ParaVis en UNITE=80 -------------------------------------
+IMPR_RESU(
+    FORMAT='MED',
+    UNITE=80,
+    RESU=_F(
+        RESULTAT=resu,
+        NOM_CHAM=('DEPL', 'EFGE_NOEU', 'REAC_NODA'),
+        TOUT_ORDRE='OUI',
+    ),
+)
+
+FIN()
